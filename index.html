@@ -275,6 +275,17 @@ details.closed summary{cursor:pointer;color:var(--muted);font-size:14px;padding:
 @keyframes sp-draw{from{transform:scaleX(0)}}
 @keyframes sp-up{from{opacity:0;transform:translateY(10px)}}
 @keyframes sp-ring{from{transform:scale(1);opacity:.9}to{transform:scale(3);opacity:0}}
+/* שיחה עם לקוח */
+.cq{display:block;font-weight:400;color:var(--text);margin-top:4px}
+.cs{display:block;font-weight:400;font-size:14px;color:var(--muted);margin-top:3px}
+.cseg{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.cseg .btn{flex:1;margin:0;min-height:44px}
+.cseg .btn[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--brandInk)}
+.cgate{border-color:var(--brand)}
+.clocked{opacity:.4;pointer-events:none}
+.cqi{padding:12px 14px}.cqt{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;font-weight:500}.cqt .na-btn{margin:0;flex:none}
+.cqi textarea{width:100%;margin-top:8px;background:#101010;border:1px solid var(--line);border-radius:10px;padding:10px 12px;resize:vertical;min-height:44px}
+.cqi.done .cqt{color:var(--muted)}
+details.card summary{cursor:pointer;min-height:28px}
 </style>
 </head>
 <body>
@@ -720,7 +731,7 @@ function renderClient(){
  const act=(c.brief.action||"").trim();
  $("#app").innerHTML=`
   <button class="back" id="back">› כל הלקוחות</button>
-  <div class="cl-head"><div><h1 style="margin-top:6px">${esc(c.name)}</h1><div class="muted small">${esc([c.niche,c.handle?"@"+c.handle:"",c.source].filter(Boolean).join(" · "))}</div></div><div class="row" style="margin-top:12px;gap:6px"><button class="iconbtn" id="toQuick">⚡ מהיר</button><button class="iconbtn" id="toGen">כללי</button><button class="iconbtn" id="editInfo">פרטים</button></div></div>
+  <div class="cl-head"><div><h1 style="margin-top:6px">${esc(c.name)}</h1><div class="muted small">${esc([c.niche,c.handle?"@"+c.handle:"",c.source].filter(Boolean).join(" · "))}</div></div><div class="row" style="margin-top:12px;gap:6px"><button class="iconbtn" id="toCall">📞 שיחה</button><button class="iconbtn" id="toQuick">⚡ מהיר</button><button class="iconbtn" id="toGen">כללי</button><button class="iconbtn" id="editInfo">פרטים</button></div></div>
   <div class="field" style="margin-bottom:0"><label for="status">סטטוס</label><select id="status">${STATUSES.map(s=>`<option ${s===c.status?"selected":""}>${s}</option>`).join("")}</select></div>
   <div id="info" class="card ${view.editInfo?"":"hide"}">
    <div class="two"><div class="field"><label for="i-name">שם</label><input id="i-name" value="${esc(c.name)}"></div><div class="field"><label for="i-handle">משתמש באינסטגרם</label><input id="i-handle" dir="ltr" value="${esc(c.handle)}" placeholder="username"></div></div>
@@ -736,6 +747,7 @@ function renderClient(){
  $("#back").onclick=()=>go({page:"home",editInfo:false});
  $("#toGen").onclick=()=>go({page:"general",id:c.id,from:"client"});
  $("#toQuick").onclick=()=>go({page:"quick",id:c.id,from:"client"});
+ $("#toCall").onclick=()=>go({page:"call",id:c.id,callEnd:false,callEdit:false});
  $("#editInfo").onclick=()=>{view.editInfo=!view.editInfo;$("#info").classList.toggle("hide")};
  $("#closeInfo").onclick=()=>{view.editInfo=false;$("#info").classList.add("hide")};
  $("#status").onchange=e=>{
@@ -884,6 +896,143 @@ function renderQuick(){
   const text=L.join("\n");
   try{await navigator.clipboard.writeText(text);toast("הועתק. הדבק בשיחה של הלקוח")}catch(e){toast("ההעתקה נחסמה בדפדפן")}
  };
+}
+
+/* ============ שיחה עם לקוח (מחיר ואפיון) ============
+   נשמר בתוך הלקוח: c.call. שאלות האפיון שונות לכל לקוח (c.call.qs), ואפשר להוסיף ולמחוק. */
+const CALL_GROUPS=["הקהל","ההצעה","מה ישכנע את המבקר","הכפתור הראשי","חומרים","אחר"];
+const CALL_DEF_QS=[
+ ["הקהל","מי הלקוח האידיאלי שלך? מה קורה לו כשהוא מחליט לפנות?"],
+ ["ההצעה","מה בדיוק אתה מוכר, ובכמה?"],
+ ["ההצעה","מה כלול? מה הלקוח מקבל בפועל?"],
+ ["מה ישכנע את המבקר","מה משתנה אצל מי שעבד איתך? דוגמה אמיתית."],
+ ["מה ישכנע את המבקר","מה שואלים אותך לפני שקונים?","התשובות נכנסות לאתר."],
+ ["מה ישכנע את המבקר","יש צילומי מסך או סרטונים של לקוחות?","צריך אישור מכל אחד. בקטינים עדיף מההורים."],
+ ["הכפתור הראשי","מה אתה רוצה שהמבקר יעשה? מי עונה לו, ותוך כמה זמן?"],
+ ["חומרים","אילו תמונות וסרטונים מותר לי להשתמש?"],
+ ["חומרים","דדליין לחומרים: תאריך מדויק"]
+];
+const CALL_IDO_QS=[
+ ["הקהל","מי הנרשם האידיאלי? בן כמה, ומה קורה לו כשהוא מחליט להצטרף?"],
+ ["הקהל","מי משלם בפועל, הנער או ההורים?","אם ההורים, צריך באתר גם חלק להורים."],
+ ["הקהל","עדיין גילאי 14 עד 21? יש גם בנות?"],
+ ["ההצעה","קהילה ב-500 ₪, תשלום חד-פעמי. עדיין נכון?"],
+ ["ההצעה","מה יש בפנים? כמה סרטונים, ועל מה?"],
+ ["ההצעה","הזום השבועי: באיזה יום, כמה זמן, ולכמה זמן הגישה?"],
+ ["ההצעה","מה קורה לקהילה החינמית, לסדנה, לליווי ולהרצאות?"],
+ ["מה ישכנע את המבקר","מה משתנה אצל מי שהצטרף? דוגמה אמיתית של משתתף."],
+ ["מה ישכנע את המבקר","מה שואלים אותך בהודעות לפני שנרשמים?","\"יקר לי\", \"זה יעזור לי?\", \"מה ההורים יגידו\". זה נכנס לאתר."],
+ ["מה ישכנע את המבקר","יש צילומי מסך או סרטונים של משתתפים?","צריך אישור מכל אחד. בקטינים עדיף מההורים."],
+ ["הכפתור הראשי","מי עונה בוואטסאפ למי שכותב \"הגעתי מהאתר\"? תוך כמה זמן?"],
+ ["חומרים","הפתיחה: A או B?"],
+ ["חומרים","הסרטון מההרצאה בתיכון: מותר לשים באתר?"],
+ ["חומרים","ה-VSL: באיזה תאריך יהיה מוכן?"],
+ ["חומרים","תמונות מההרצאה של 16.11: יש כבר?"],
+ ["חומרים","מה התפקיד של דותן? הוא העורך? הוא שולח לי חומרים?"],
+ ["חומרים","דדליין לחומרים: תאריך מדויק","למשל שבת 12.12. עידו זז רק כשיש תאריך."]
+];
+const cid=()=>Math.random().toString(36).slice(2,8);
+function callOf(c){
+ if(!c.call||typeof c.call!=="object"){
+  const ido=/עידו סגיב/.test(c.name||"");
+  c.call={price:ido?"350":"",incl:ido?"אתר + שני סבבי תיקונים, ואחד מהם הכנסת ה-VSL. משלמים כשהאתר עולה.":"אתר + שני סבבי תיקונים. משלמים כשהאתר עולה.",wasFree:ido,gate:"",ck:{},ans:{},qs:(ido?CALL_IDO_QS:CALL_DEF_QS).map(([g,t,h])=>({id:cid(),g,t,h:h||""})),ended:false,sum:{}};
+ }
+ const k=c.call;k.ck=k.ck||{};k.ans=k.ans||{};k.sum=k.sum||{};k.qs=Array.isArray(k.qs)?k.qs:[];
+ return k;
+}
+function callScript(k){
+ const p=k.price?k.price+" ₪":"[המחיר]";
+ return [
+  {h:"לפני השיחה",items:[
+   {id:"p1",t:"קבעתי שעה מדויקת"},
+   {id:"p2",t:"הסקיצה פתוחה בטלפון, כדי שאוכל להראות"},
+   {id:"p3",t:"זוכר את ההצעה שלי",s:p+". "+(k.incl||"")},
+   {id:"p4",t:"מקליט (אם הוא מסכים) או כותב תוך כדי"}]},
+  {h:"חלק 1: המחיר",items:[
+   {id:"a1",t:"פתיחה",q:"רציתי לדבר איתך ישירות, כי זה נוגע לשנינו."},
+   ...(k.wasFree?[{id:"a2",t:"למה פתאום יש מחיר",q:"כשסיכמנו על בחינם, זה היה על משהו אחר, ועמדתי בזה. מה שאתה צריך עכשיו זו עבודה חדשה מאפס."}]:[]),
+   {id:"a3",t:"המחיר ומה כלול",q:"בשביל זה אני לוקח "+p+". "+(k.incl||"")},
+   {id:"a4",t:"שותק ומחכה לתשובה",s:"לא מסביר עוד, לא מתנצל ולא מוריד."},
+   ...(k.wasFree?[{id:"a5",t:"אם הוא אומר \"אמרת שזה בחינם\"",q:"נכון, ועמדתי בזה. זו עבודה אחרת, וזה מחיר שאני נותן רק ללקוחות הראשונים שלי."}]:[]),
+   {id:"a6",t:"אם הוא מתמקח",q:"זה כבר המחיר הכי נמוך שלי. אם התקציב בעייתי, אפשר לוותר על סבב תיקונים.",s:"את המספר לא מורידים."},
+   {id:"a7",t:"אם הוא אומר \"יקר\"",q:"אם האתר מביא לך לקוח אחד, הוא כבר החזיר את עצמו."},
+   {id:"a8",t:"אם הוא מציע משהו במקום כסף",q:"תודה, באמת. אני מעדיף לוותר על זה.",s:"מתנה, הנחה, חודש חינם או חשיפה הם לא תשלום."}]}
+ ];
+}
+const CALL_RES={yes:"הסכים",think:"רוצה לחשוב",no:"לא הסכים"};
+function renderCall(){
+ const c=S.clients.find(x=>x.id===view.id);if(!c)return go({page:"home"});
+ const k=callOf(c);
+ $("#topTag").textContent="שיחה · "+c.name;
+ const sc=callScript(k);
+ const scriptIds=sc.flatMap(g=>g.items.map(i=>i.id));
+ const done=scriptIds.filter(id=>k.ck[id]).length+k.qs.filter(q=>(k.ans[q.id]||"").trim()).length,total=scriptIds.length+k.qs.length;
+ const it=i=>`<div class="item ${k.ck[i.id]?"done":""}"><button class="item-main" data-cck="${i.id}" aria-pressed="${!!k.ck[i.id]}"><span class="box">${k.ck[i.id]?"✓":""}</span><span class="tx">${esc(i.t)}${i.q?`<span class="cq">"${esc(i.q)}"</span>`:""}${i.s?`<span class="cs">${esc(i.s)}</span>`:""}</span></button></div>`;
+ const groups=CALL_GROUPS.filter(g=>k.qs.some(q=>q.g===g));
+ const qHTML=groups.map(g=>`<div class="group"><div class="group-h"><span>${esc(g)}</span></div><div class="items">${k.qs.filter(q=>q.g===g).map(q=>`<div class="item cqi ${(k.ans[q.id]||"").trim()?"done":""}"><div class="cqt"><span>${esc(q.t)}${q.h?`<span class="cs">${esc(q.h)}</span>`:""}</span>${view.callEdit?`<button class="na-btn" data-cdel="${q.id}" aria-label="מחק שאלה">מחק</button>`:""}</div><textarea data-cans="${q.id}" rows="2" placeholder="מה הוא ענה, במילים שלו" aria-label="תשובה">${esc(k.ans[q.id]||"")}</textarea></div>`).join("")}</div></div>`).join("");
+ const sm=k.sum;
+ $("#app").innerHTML=`
+  <button class="back" id="back">› ${esc(c.name)}</button>
+  <h1 style="margin-top:6px">שיחה עם ${esc(c.name)}</h1>
+  <div class="prog"><div class="bar"><i style="width:${total?done/total*100:0}%"></i></div><span class="t">${done}/${total}</span></div>
+  <details class="card" ${k.price?"":"open"}><summary><b>ההצעה שלי ללקוח הזה</b> <span class="muted small">${k.price?esc(k.price)+" ₪":"עוד לא נקבע מחיר"}</span></summary>
+   <div class="two"><div class="field"><label for="cp">מחיר (₪)</label><input id="cp" inputmode="numeric" value="${esc(k.price)}"></div><div class="field"><label style="display:flex;gap:8px;align-items:center;margin-top:30px"><input type="checkbox" id="cfree" ${k.wasFree?"checked":""} style="width:auto"> הבטחתי לו קודם בחינם</label></div></div>
+   <div class="field"><label for="cinc">מה כלול</label><textarea id="cinc" rows="2">${esc(k.incl||"")}</textarea></div>
+  </details>
+  ${sc.map(g=>`<div class="group"><div class="group-h"><span>${esc(g.h)}</span></div><div class="items">${g.items.map(it).join("")}</div></div>`).join("")}
+  <div class="card cgate"><b>הוא הסכים ל-${k.price?esc(k.price)+" ₪":"מחיר"}?</b>
+   <div class="cseg">${Object.entries(CALL_RES).map(([v,l])=>`<button class="btn" data-cg="${v}" aria-pressed="${k.gate===v}">${v==="yes"?"כן":v==="think"?"רוצה לחשוב":"לא"}</button>`).join("")}</div>
+   <p class="muted small" style="margin:10px 0 0">${k.gate==="yes"?"מעולה. עוברים לאפיון.":k.gate==="think"?"לסיים בנימוס: \"תחשוב ותחזור אליי עד [יום ותאריך]\". לא עוברים לאפיון.":k.gate==="no"?"להודות ולסיים בנימוס. לא עוברים לאפיון.":"אפיון רק אחרי \"כן\". אחרת זה שוב לעבוד בחינם."}</p></div>
+  <section class="${k.gate==="yes"?"":"clocked"}" id="cdisc">
+   <div class="row" style="justify-content:space-between;margin-top:22px"><h2 style="margin:0">חלק 2: אפיון</h2><button class="iconbtn" id="cedit">${view.callEdit?"סיום עריכה":"ערוך שאלות"}</button></div>
+   <p class="muted small" style="margin:6px 0 0">השאלות של ${esc(c.name)} בלבד. כותבים את התשובות במילים שלו.</p>
+   ${view.callEdit?`<div class="card"><div class="field"><label for="cng">קבוצה</label><select id="cng">${CALL_GROUPS.map(g=>`<option>${g}</option>`).join("")}</select></div><div class="field"><label for="cnt">שאלה חדשה</label><input id="cnt" placeholder="למשל: מתי ההשקה?"></div><button class="btn" id="cadd">הוסף שאלה</button></div>`:""}
+   ${qHTML||`<p class="muted">אין שאלות. לוחצים "ערוך שאלות" ומוסיפים.</p>`}
+  </section>
+  <section id="csum" class="${k.ended||view.callEnd?"":"hide"}">
+   <h2 style="margin-top:26px">סיכום השיחה</h2>
+   <div class="field"><label>מה הייתה התוצאה?</label><div class="cseg">${Object.entries(CALL_RES).map(([v,l])=>`<button class="btn" data-cres="${v}" aria-pressed="${(sm.res||k.gate)===v}">${l}</button>`).join("")}</div></div>
+   <div class="field"><label for="s-price">המחיר שסוכם (₪)</label><input id="s-price" data-csum="price" inputmode="numeric" value="${esc(sm.price??k.price)}"></div>
+   <div class="field"><label for="s-w">מה עבד בשיחה?</label><textarea id="s-w" data-csum="w" rows="2">${esc(sm.w||"")}</textarea></div>
+   <div class="field"><label for="s-nw">מה לא עבד? מה הייתי אומר אחרת?</label><textarea id="s-nw" data-csum="nw" rows="2">${esc(sm.nw||"")}</textarea></div>
+   <div class="field"><label for="s-q">שאלה שלא ידעתי לענות, או משהו שהפתיע</label><textarea id="s-q" data-csum="q" rows="2">${esc(sm.q||"")}</textarea></div>
+   <div class="two"><div class="field"><label for="s-next">הצעד הבא</label><input id="s-next" data-csum="next" value="${esc(sm.next||"")}"></div><div class="field"><label for="s-date">עד מתי</label><input id="s-date" data-csum="date" type="date" value="${esc(sm.date||"")}"></div></div>
+   <button class="btn primary" id="csave" style="width:100%">שמור סיכום</button>
+   ${k.ended?`<p class="muted small">נשמר${sm.at?" ב-"+esc(sm.at):""}.</p>`:""}
+   <button class="btn ghost danger" id="creset" style="width:100%">נקה את השיחה (השאלות נשארות)</button>
+  </section>`;
+ const rer=()=>{const y=window.scrollY;renderCall();window.scrollTo(0,y)};
+ $("#back").onclick=()=>go({page:"client",id:c.id,callEnd:false,callEdit:false});
+ $("#cp").onchange=e=>{k.price=e.target.value.replace(/[^\d]/g,"");save();rer()};
+ $("#cfree").onchange=e=>{k.wasFree=e.target.checked;save();rer()};
+ $("#cinc").onchange=e=>{k.incl=e.target.value.trim();save();rer()};
+ document.querySelectorAll("[data-cck]").forEach(b=>b.onclick=()=>{const id=b.dataset.cck;if(k.ck[id])delete k.ck[id];else k.ck[id]=1;save();rer()});
+ document.querySelectorAll("[data-cg]").forEach(b=>b.onclick=()=>{k.gate=k.gate===b.dataset.cg?"":b.dataset.cg;save();rer();if(k.gate==="yes")$("#cdisc").scrollIntoView({behavior:"smooth"})});
+ document.querySelectorAll("[data-cans]").forEach(t=>{t.oninput=()=>{k.ans[t.dataset.cans]=t.value;t.closest(".item").classList.toggle("done",!!t.value.trim())};t.onchange=()=>save()});
+ $("#cedit").onclick=()=>{view.callEdit=!view.callEdit;rer()};
+ if($("#cadd"))$("#cadd").onclick=()=>{const t=$("#cnt").value.trim();if(!t)return toast("כתוב שאלה");k.qs.push({id:cid(),g:$("#cng").value,t,h:""});save();rer();toast("נוספה")};
+ document.querySelectorAll("[data-cdel]").forEach(b=>b.onclick=()=>{const q=k.qs.find(x=>x.id===b.dataset.cdel);if(!q)return;if((k.ans[q.id]||"").trim()&&!confirm("יש לשאלה הזו תשובה. למחוק בכל זאת?"))return;k.qs=k.qs.filter(x=>x.id!==q.id);delete k.ans[q.id];save();rer()});
+ document.querySelectorAll("[data-cres]").forEach(b=>b.onclick=()=>{sm.res=b.dataset.cres;save();rer()});
+ document.querySelectorAll("[data-csum]").forEach(t=>t.onchange=()=>{sm[t.dataset.csum]=t.value;save()});
+ $("#csave").onclick=()=>{
+  document.querySelectorAll("[data-csum]").forEach(t=>sm[t.dataset.csum]=t.value);
+  if(!sm.res&&k.gate)sm.res=k.gate;
+  k.ended=true;sm.at=new Date().toLocaleDateString("he-IL");c.lastContact=TODAY();
+  let msg="הסיכום נשמר";
+  if(sm.res==="yes"&&c.status!=="הסכם"&&c.status!=="חי"){c.status="הסכם";c.replied=true;msg="נשמר. הסטטוס עודכן ל\"הסכם\". לעדכן גם את קובץ המעקב"}
+  save();rer();toast(msg)};
+ $("#creset").onclick=()=>{if(!confirm("לנקות את הסימונים, התשובות והסיכום של השיחה? השאלות והמחיר נשארים. אי אפשר לבטל."))return;k.ck={};k.ans={};k.gate="";k.sum={};k.ended=false;view.callEnd=false;save();rer();toast("נוקה")};
+ bottom(k.ended||view.callEnd?`<button class="btn primary" id="ccopy">העתק ל-Claude</button>`:`<button class="btn" id="cend">השיחה הסתיימה</button><button class="btn primary" id="ccopy">העתק ל-Claude</button>`);
+ if($("#cend"))$("#cend").onclick=()=>{view.callEnd=true;renderCall();$("#csum").scrollIntoView({behavior:"smooth"})};
+ $("#ccopy").onclick=()=>{
+  const L=[`Next Point · סיכום שיחה`,`לקוח: ${c.name}${c.handle?" (@"+c.handle+")":""} · סטטוס: ${c.status}`,`המחיר שהצעתי: ${k.price?k.price+" ₪":"לא נקבע"} · כלול: ${k.incl||"-"}`,`תשובה למחיר: ${CALL_RES[sm.res||k.gate]||"לא סומן"}`];
+  if(sm.price&&sm.price!==k.price)L.push(`המחיר שסוכם: ${sm.price} ₪`);
+  L.push("","אפיון:");groups.forEach(g=>{L.push("· "+g);k.qs.filter(q=>q.g===g).forEach(q=>L.push(`  - ${q.t} → ${(k.ans[q.id]||"").trim()||"לא נשאל"}`))});
+  const miss=sc[1].items.filter(i=>!k.ck[i.id]).map(i=>i.t);
+  if(miss.length&&k.gate){L.push("","בחלק המחיר לא סומן:");miss.forEach(t=>L.push("- "+t))}
+  L.push("","מה עבד: "+((sm.w||"").trim()||"-"),"מה לא עבד: "+((sm.nw||"").trim()||"-"),"שאלה שלא ידעתי לענות: "+((sm.q||"").trim()||"-"),"הצעד הבא: "+((sm.next||"").trim()||"-")+(sm.date?" (עד "+sm.date+")":""));
+  L.push("","בקשה: לעדכן את קובץ הלקוח ואת המעקב, ולהציע את ההודעה הבאה.");
+  copyText(L.join("\n"))};
 }
 
 /* ============ צ'קליסט כללי ============ */
@@ -1210,7 +1359,7 @@ function renderWords(){
 
 /* ============ ניווט ============ */
 function bottom(h){$("#bottomIn").innerHTML=h;$("#bottom").classList.remove("hide")}
-function render(){view.page==="learn"?renderLearn():view.page==="lesson"?renderLesson():view.page==="words"?renderWords():view.page==="client"?renderClient():view.page==="quick"?renderQuick():view.page==="general"?renderGeneral():renderHome()}
+function render(){view.page==="learn"?renderLearn():view.page==="lesson"?renderLesson():view.page==="words"?renderWords():view.page==="client"?renderClient():view.page==="call"?renderCall():view.page==="quick"?renderQuick():view.page==="general"?renderGeneral():renderHome()}
 render();
 sync();
 if("serviceWorker" in navigator&&isSecureContext)navigator.serviceWorker.register("sw.js").catch(()=>{});
