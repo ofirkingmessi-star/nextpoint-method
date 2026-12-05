@@ -211,6 +211,17 @@ details.closed summary{cursor:pointer;color:var(--muted);font-size:14px;padding:
 .rd-desk{background:#f3efe7;border:5px solid #2a2a28;border-radius:10px;padding:10px 12px;container-type:inline-size}
 .rd-desk .rd-p{margin:0;color:#3d372f;font-size:calc(100cqw / 62);line-height:1.6}
 .cmp .note,.l-sec>.note{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.45}
+/* תחום "מכירה": לפני ואחרי הם הודעות אמיתיות, אחת מתחת לשנייה כדי שיהיה אפשר לקרוא אותן בטלפון */
+.cmp.one{grid-template-columns:1fr;gap:16px}
+.dm{background:#f3efe7;color:#161412;border:5px solid #2a2a28;border-radius:14px;padding:12px;display:grid;gap:8px}
+.dm .m{font:400 15px/1.55 Heebo,sans-serif;padding:9px 12px;border-radius:12px;max-width:90%}
+.dm .me{background:#fff;justify-self:start}
+.dm .them{background:#e1dbcf;justify-self:end}
+.dm .who{display:block;font-size:12px;font-weight:700;color:#5c544a;margin-bottom:2px}
+.dm .q{font-weight:700;text-decoration:underline;text-decoration-color:#c8161d;text-decoration-thickness:2px;text-underline-offset:4px}
+.l-sec ul,.l-sec ol{margin:0;padding-inline-start:20px;line-height:1.7}
+.l-sec li{margin:5px 0}
+.l-sec .say-q{color:var(--brand)}
 .w-t{background:#161412;border-radius:2px}
 .w-g{background:#8c857a;border-radius:2px}
 .w-l{height:3px;background:#b9b0a2;border-radius:2px}
@@ -645,7 +656,7 @@ function renderHome(){
  };
  $("#app").innerHTML=`
   <div class="qrow"><button class="quickbtn" id="quickHome">⚡ צ'קליסט מהיר<span>13 סעיפים, דקה אחת</span></button><button class="quickbtn gen" id="genHome">צ'קליסט כללי<span>25 סעיפים, 6 קטגוריות</span></button></div>
-  <button class="learnbtn" id="learnHome"><span class="lb-t">למידה · ${LESSONS.length} עקרונות עיצוב</span><span class="lb-s">${learnSummary()}</span><span class="lb-bar"><i style="width:${learnPct()}%"></i></span></button>
+  <button class="learnbtn" id="learnHome"><span class="lb-t">למידה · ${LESSONS.length} שיעורים: עיצוב ומכירה</span><span class="lb-s">${learnSummary()}</span><span class="lb-bar"><i style="width:${learnPct()}%"></i></span></button>
   <h1>מה הכי חשוב עכשיו</h1>
   <p class="muted small" style="margin:0">לקוח ראשון משלם בא משליחה, לא מעוד אתר.</p>
   ${a.length?a.map(x=>`<div class="alert ${x.c}" ${x.id?`data-open="${x.id}" style="cursor:pointer"`:""}><span class="dot"></span><div><b>${esc(x.b)}</b><span class="muted small">${esc(x.t)}</span></div></div>`).join(""):`<div class="alert ok"><span class="dot"></span><div><b>אין שום דבר דחוף</b><span class="muted small">זמן טוב למצוא את הלקוח הבא (שלב 0).</span></div></div>`}
@@ -1052,8 +1063,57 @@ const LESSONS=[
  say:"תבדוק שכל טקסט מגיע לניגודיות של 4.5:1 לפחות (כותרות גדולות 3:1), תשים רקע כהה מקומי מאחורי כל טקסט על תמונה, ותגביל פסקאות במחשב ל-max-width של 65ch.",
  quiz:[
   {q:"המשך הכותרת כתוב באפור על רקע לבן. מה עושים?",o:["מחליפים לשחור, כי אפור אסור","בודקים שהניגודיות 4.5:1 לפחות, ואם לא, מכהים את האפור","מגדילים את הכותרת כדי שתבלוט"],a:1,e:"<b>אפור מותר.</b> מה שקובע הוא הניגודיות: 4.5:1 לפחות לטקסט רגיל. בודקים בכלי, לא בעין."},
-  {q:"במחשב, פסקת הסיפור נמתחת על כל רוחב התוכן, 1120px. מה עושים?",o:["מקטינים את הגופן כדי שייראה מסודר","משאירים, כי בטלפון זה נראה טוב","מגבילים את הפסקה לבערך 65 תווים בשורה"],a:2,e:"<b>45–75 תווים בשורה.</b> מצמצמים את רוחב הפסקה (max-width: 65ch), ולא את הגופן."}]}
+  {q:"במחשב, פסקת הסיפור נמתחת על כל רוחב התוכן, 1120px. מה עושים?",o:["מקטינים את הגופן כדי שייראה מסודר","משאירים, כי בטלפון זה נראה טוב","מגבילים את הפסקה לבערך 65 תווים בשורה"],a:2,e:"<b>45–75 תווים בשורה.</b> מצמצמים את רוחב הפסקה (max-width: 65ch), ולא את הגופן."}]},
+
+/* ===== תחום "מכירה" (5.12.2026). מקורות: הסרטון של נווה על "אבחון ממוקד" (10:30–11:10), The Mom Test, סדר השאלות של SPIN,
+   שאלת "המחשבה הראשונה" של JTBD, והנתונים מהמעקב. נבדק ונוסח מחדש על ידי Claude. רק למידה. ניסוי B במסמך 34.
+   ההודעה ב"אחרי" של שיעור 1 היא זו שאופיר אישר. התשובות של הלקוח בהמחשות הן דוגמה ולא ציטוט. ===== */
+{id:"s1",n:1,dom:"s",stack:1,title:"שאלה אחת לפני שבונים",
+ rule:"ההודעה הראשונה שואלת על העסק שלו, ולא מציעה משהו שכבר בנית.",
+ before:`<div class="dm"><div class="m me"><span class="who">אתה</span>היי דני, אני אופיר, אני בונה אתרים ואפליקציות. שמתי לב שמי שרוצה פרטים צריך לשלוח לך הודעה ולחכות. בניתי לך פתיחה של אתר שבנוי כדי שמתאמן ישלח לך הודעה. <span class="q">רוצה שאבנה לך את כל האתר?</span></div><div class="m them"><span class="who">דני (תשובה לדוגמה)</span>וואו יפה! אחשוב על זה 🙏</div></div>`,
+ after:`<div class="dm"><div class="m me"><span class="who">אתה</span>היי דני, אני אופיר, אני בונה אתרים למאמנים. שמתי לב שמי שרוצה פרטים צריך לשלוח לך הודעה ולחכות. לפני שאני בונה לך משהו, שאלה אחת: <span class="q">כמה אנשים בחודש מתעניינים ובסוף לא מתחילים איתך?</span></div><div class="m them"><span class="who">דני (תשובה לדוגמה)</span>האמת? בערך 10. שואלים מחיר ונעלמים.</div></div>`,
+ bNote:"השאלה היא על ההצעה שלך. הכי קל לענות עליה במחמאה, ולא למדת ממנה כלום: לא אם יש לו בעיה, ולא מה היא.",
+ aNote:"אותה פתיחה ואותו פרט מהפרופיל. רק השאלה השתנתה: היא על משהו שכבר קרה בעסק שלו. מהתשובה יש לך מספר, בעיה, והמילים שלו לכותרת.",
+ why:["הכלל הראשון של The Mom Test: לדבר על החיים שלו ולא על הרעיון שלך. כשמראים למישהו משהו שבנית בשבילו, הוא עונה בנימוס כדי לא לפגוע, וזה נשמע כמו עניין.","בסרטון (10:57) נווה מתאר את זה כמו רופא: לא שואלים \"איזה לוגו אתה רוצה\", אלא מה הלקוח מנסה להשיג ומה עוצר אותו.","שאלה טובה גורמת לו לספור הפסד שלא ספר עד עכשיו. הוא מבין לבד שיש בעיה, בלי שתסביר לו שאבחון יכול לשנות לו את העסק.","והתשובה חוסכת לך בנייה. אם אין לו בעיה, או שכבר יש לו אתר, אתה יודע את זה לפני שבנית משהו."],
+ nums:[["מילים בהודעה","עד 60"],["סימני שאלה","1"],["קישורים","0"],["על מה השאלה","משהו שכבר קרה"]],
+ eyeT:"הבדיקה, לפני ששולחים",
+ eye:["סופרים סימני שאלה. צריך בדיוק אחד.","שואלים: השאלה היא על העסק שלו, או על מה שאני מציע?","שואלים: אפשר לענות עליה במספר או במקרה אמיתי? אם אפשר לענות \"נשמע טוב\", מנסחים מחדש."],
+ mistake:"לשאול \"היית רוצה אתר?\" או \"מה דעתך?\". על שאלות כאלה כולם עונים בנימוס, ולא לומדים כלום. הטעות השנייה: לשים 3 שאלות בהודעה הראשונה. זה נראה כמו טופס, ואנשים לא עונים לטופס מאדם זר.",
+ caseT:"מה הנתונים שלך אומרים",
+ hillel:"<b>34 פניות עם פתיחה מוכנה:</b> 0 \"כן\" בתשלום. הסיבות שאתה יודע: לא צריך עכשיו, כבר יש לו אתר, בונה לבד (לקח 19). כל אחת מהן הייתה מתגלה בשאלה אחת, לפני שבנית. <b>דוד:</b> ה\"כן\" היחיד בתשלום הגיע משיחה, בלי פתיחה מוכנה (לקח 31). זה לקוח אחד, ולכן זה ניסוי ולא כלל (ניסוי B, מסמך 34).",
+ say:"תנסח לי הודעה ראשונה ללקוח הזה, עד 60 מילים, בלי קישור ובלי הצעה: פרט ספציפי מהפרופיל שלו, \"לפני שאני בונה לך משהו\", ושאלה אחת על משהו שכבר קרה בעסק שלו (מספר, או המקרה האחרון). לא \"היית רוצה\" ולא \"מה דעתך\" (ניסוי B, מסמך 34).",
+ quiz:[
+  {q:"איזו שאלה הכי מתאימה להודעה ראשונה?",o:["היית רוצה אתר שיביא לך יותר מתאמנים?","כמה אנשים בחודש האחרון שאלו פרטים ולא התחילו איתך?","מה דעתך על הפתיחה שבניתי לך?"],a:1,e:"<b>שאלה על משהו שכבר קרה, שאפשר לענות עליה במספר.</b> על הראשונה כולם עונים כן, והשלישית מבקשת מחמאה."},
+  {q:"הוא ענה: \"וואו, נראה מעולה! אחשוב על זה\". מה זה?",o:["\"כן\". מתחילים לבנות","מחמאה, לא \"כן\". שואלים שאלה אחת על העסק שלו","סירוב. מוחקים את הריפו"],a:1,e:"<b>מחמאה לא עולה לו כלום,</b> ולכן היא לא אומרת שהוא רוצה. שאלה על מה שקורה אצלו תגלה אם יש בעיה."}]},
+
+{id:"s2",n:2,dom:"s",stack:1,title:"שאלות בשיחה",
+ rule:"שואלים על מה שכבר קרה, לא על מה שהוא היה רוצה. ומסיימים כל שיחה בצעד הבא שהוא מתחייב אליו.",
+ before:`<div class="dm"><div class="m me"><span class="who">אתה</span><span class="q">היית רוצה</span> אתר שיביא לך יותר מתאמנים?</div><div class="m them"><span class="who">דני (תשובה לדוגמה)</span>כן בטח, נשמע טוב 👍</div><div class="m me"><span class="who">אתה</span>כמה <span class="q">היית מוכן</span> לשלם על זה?</div><div class="m them"><span class="who">דני (תשובה לדוגמה)</span>תלוי, תשלח הצעה</div></div>`,
+ after:`<div class="dm"><div class="m me"><span class="who">אתה</span>איך <span class="q">הגיע</span> אליך המתאמן האחרון?</div><div class="m them"><span class="who">דני (תשובה לדוגמה)</span>ראה ריל, שלח הודעה ושאל כמה זה עולה.</div><div class="m me"><span class="who">אתה</span>ומה <span class="q">קרה</span> עם האחרון ששאל ולא התחיל?</div><div class="m them"><span class="who">דני (תשובה לדוגמה)</span>שלחתי לו מחיר והוא נעלם. זה קורה לי עם רוב מי ששואל.</div></div>`,
+ bNote:"שתי שאלות על העתיד. התשובות נשמעות טוב, אבל אין בהן אף עובדה: לא איך מגיעים אליו, ולא איפה זה נתקע.",
+ aNote:"שתי שאלות על מה שכבר קרה. מהתשובות יש לך את הפעולה הראשית (הודעה אחרי ריל), את הבעיה (נעלמים אחרי המחיר), ואת המילים שלו לכותרת.",
+ why:["לפי The Mom Test, שאלה על העתיד (\"היית רוצה\", \"היית משלם\") מקבלת הבטחה שלא עולה לו כלום. שאלה על מה שכבר קרה מקבלת עובדה. וכשהוא אומר \"בדרך כלל\" או \"תמיד\", מבקשים את המקרה האחרון.","שיטת SPIN נותנת את הסדר: קודם המצב, אחר כך הבעיה, ואז כמה היא עולה לו. כשהוא אומר בעצמו כמה זה עולה לו, אתה לא צריך לשכנע. מ-SPIN לקחנו רק את הסדר, בלי השאלות המכוונות שהוא שם בסוף.","שיטת JTBD מוסיפה את השאלה \"מתי התחלת לחשוב על זה?\". ההחלטה מתחילה הרבה לפני הקנייה, ובדרך כלל מאירוע מסוים. האירוע הזה הוא מה שהאתר צריך לדבר אליו.","בסרטון (11:03): מה הוא מנסה להשיג, מה עוצר אותו, למה דווקא עכשיו. אותו רעיון, רק שכאן כל שאלה היא על משהו שכבר קרה."],
+ more:[
+  {h:"5 השלבים, בסדר הזה",html:`<ol><li><b>איך זה עובד היום.</b> <span class="say-q">"איך הגיע אליך המתאמן האחרון? מההתחלה."</span></li><li><b>מה ניסה עד עכשיו.</b> <span class="say-q">"מתי התחלת לחשוב שצריך משהו? מה ניסית, ומה קרה?"</span></li><li><b>איפה זה נתקע.</b> <span class="say-q">"מה קרה עם האחרון ששאל ולא התחיל איתך?"</span></li><li><b>כמה זה עולה לו.</b> <span class="say-q">"כמה כאלה היו בחודש האחרון?"</span></li><li><b>צעד הבא.</b> <span class="say-q">"אבנה לך פתיחה שפותרת בדיוק את זה. תשלח לי עד מחר 3 תמונות?"</span></li></ol>`},
+  {h:"לשאול בלי להוביל",html:`<ul><li>לא מדברים על האתר עד שלב 5.</li><li>הוא אומר \"בדרך כלל\" או \"תמיד\"? שואלים: <span class="say-q">"מתי זה קרה בפעם האחרונה?"</span></li><li>\"נשמע מעולה\" זו מחמאה. \"כן\" זה כשהוא שולח את התמונות.</li><li>שאלה קצרה, ואז שותקים ונותנים לו לענות.</li></ul>`},
+  {h:"בהודעות ובשיחה",html:`<p><b>בהודעות:</b> שאלה אחת בכל הודעה, ועד 3 שאלות לפני שמציעים משהו, אחרת זה מרגיש כמו חקירה. בדרך כלל מספיקים שלבים 1, 3 ו-5.</p><p><b>בשיחה (15 דקות, בטלפון או בזום):</b> כל 5 השלבים, לפי הסדר. כותבים מילה במילה מה הוא אומר, לא סיכום שלך.</p>`},
+  {h:"מתשובות לאתר",html:`<ul><li><b>שלב 1:</b> הפעולה הראשית (למשל הודעה בוואטסאפ).</li><li><b>שלב 3, במילים שלו:</b> הכותרת. \"שואלים מחיר ונעלמים\" עובד יותר טוב מכל ניסוח שלך.</li><li><b>שלב 2:</b> מה האתר עושה אחרת ממה שהוא כבר ניסה.</li><li><b>שלב 4:</b> לא עולה לאתר. הוא בשבילך: להצעה, ולמדידה עם \"הגעתי מהאתר\".</li></ul>`},
+  {h:"מתי עוצרים",html:`<p>\"יש לי מספיק פניות\", \"כבר יש לי אתר\", או שאין לו שום מספר בשלב 4: לא בונים. אומרים תודה ועוברים הלאה (לקחים 29 ו-31).</p>`}],
+ nums:[["שאלות בכל הודעה","1"],["שאלות בכתב לפני שמציעים","עד 3"],["שיחה","15 דקות"],["מתי מדברים על האתר","רק בשלב 5"]],
+ eyeT:"הבדיקה, אחרי כל שיחה",
+ eye:["יש לי משפט שלו, מילה במילה, על הבעיה?","יש לי מספר מהחודש האחרון?","יש צעד הבא, עם תאריך, שהוא התחייב אליו? אם חסר אחד מהשלושה, השיחה עוד לא נגמרה."],
+ mistake:"לקפוץ לפתרון כבר בבעיה הראשונה ששומעים. הוא אומר \"אין לי זמן לענות לכולם\", ואתה מיד מציע אתר. קודם שואלים עוד שאלה: מה קרה בפעם האחרונה? כמה פעמים זה קרה החודש? הטעות השנייה: לסכם במילים שלך. \"בעיית המרה\" לא תיכנס לכותרת. \"שואלים מחיר ונעלמים\" כן.",
+ caseT:"מה זה היה עושה אצל הלקוחות שלך",
+ hillel:"<b>הלל:</b> כבר היה לו אתר, וגילינו את זה אחרי שבנינו (לקח 29). שאלה משלב 1, \"איך מגיעים אליך היום?\", הייתה מגלה את זה לפני. <b>אסף:</b> אמר \"מדהים\" על אתר מלא, ואז שם את העסק בהולד (לקח 28). זו הייתה מחמאה, לא התחייבות. שלב 5 היה שואל קודם: \"איפה תשים את הקישור?\"",
+ say:"אלה התשובות של הלקוח מהשיחה, מילה במילה: [הדבקה]. תבנה מהן את הפתיחה: הפעולה הראשית לפי שלב 1, הכותרת מהמילים שלו בשלב 3, ומה שהוא כבר ניסה (שלב 2) הוא מה שהאתר עושה אחרת. מספרים משלב 4 לא עולים לאתר. אם חסר משהו, תגיד לי מה לשאול אותו.",
+ quiz:[
+  {q:"איזו מהשאלות מובילה את הלקוח?",o:["מה קרה עם האחרון ששאל ולא התחיל?","לא היה יותר קל אם היה לך אתר שעונה על כל השאלות?","מתי התחלת לחשוב שצריך משהו?"],a:1,e:"<b>התשובה שאתה רוצה לשמוע כבר נמצאת בתוך השאלה.</b> כמעט כל אחד יגיד כן, ולא למדת כלום."},
+  {q:"הוא אומר: \"בטח, הייתי משלם על זה\". מה עושים?",o:["סוגרים מחיר","מבקשים צעד קטן עכשיו: 3 תמונות עד מחר, או איפה הוא ישים את הקישור","שולחים הצעה ומחכים"],a:1,e:"<b>\"הייתי משלם\" היא הבטחה על העתיד, לא התחייבות.</b> התחייבות היא כשהוא נותן משהו עכשיו: זמן, חומרים, או מקום בביו."}]}
 ];
+const DOMS=[["d","עיצוב"],["s","מכירה"]];
+const domOf=l=>l.dom||"d";
+const inDom=d=>LESSONS.filter(l=>domOf(l)===d);
+const domName=d=>(DOMS.find(x=>x[0]===d)||DOMS[0])[1];
 
 const WORDS=[
  ["היררכיה","hierarchy","מה רואים ראשון, שני ושלישי. <b>באתר של הלל:</b> כותרת ענקית, אחריה שורה באפור, אחריה כפתור."],
@@ -1081,31 +1141,32 @@ function renderLearn(){
  const w=Object.keys(LS.w).length;
  $("#app").innerHTML=`
   <button class="back" id="back">› חזרה</button>
-  <h1 style="margin-top:6px">${LESSONS.length} עקרונות עיצוב</h1>
-  <p class="muted small" style="margin:0">כל שיעור: הכלל, לפני ואחרי, המספרים, מבחן עין, הטעות הנפוצה, ובוחן קצר. שיעור מסומן כשעונים נכון על הבוחן.</p>
+  <h1 style="margin-top:6px">למידה</h1>
+  <p class="muted small" style="margin:0">כל שיעור: הכלל, לפני ואחרי, המספרים, בדיקה, הטעות הנפוצה, ובוחן קצר. שיעור מסומן כשעונים נכון על הבוחן.</p>
   <div class="prog"><div class="bar"><i style="width:${learnPct()}%"></i></div><span class="t">${LESSONS.filter(lessonDone).length}/${LESSONS.length}</span></div>
-  ${LESSONS.map(l=>{const d=lessonDone(l);const a=l.quiz.filter((q,i)=>LS.q[l.id+"_"+i]!==undefined).length;return `<button class="ls-card ${d?"done":""}" data-l="${l.id}"><span class="no">${d?"✓":l.n}</span><span><span class="tt" style="display:block">${esc(l.title)}</span><span class="rl" style="display:block">${esc(l.rule)}</span><span class="st" style="display:block">${d?"נלמד":a?"התחלת. הבוחן עוד לא עבר":"עוד לא התחלת"}</span></span></button>`}).join("")}
+  ${DOMS.map(([d,nm])=>{const ls=inDom(d);return `<div class="sec-h"><h2>${esc(nm)} · ${ls.length} שיעורים</h2><span class="muted small">${ls.filter(lessonDone).length}/${ls.length}</span></div>`+ls.map(l=>{const d=lessonDone(l);const a=l.quiz.filter((q,i)=>LS.q[l.id+"_"+i]!==undefined).length;return `<button class="ls-card ${d?"done":""}" data-l="${l.id}"><span class="no">${d?"✓":l.n}</span><span><span class="tt" style="display:block">${esc(l.title)}</span><span class="rl" style="display:block">${esc(l.rule)}</span><span class="st" style="display:block">${d?"נלמד":a?"התחלת. הבוחן עוד לא עבר":"עוד לא התחלת"}</span></span></button>`}).join("")}).join("")}
   <div class="sec-h"><h2>${WORDS.length} המילים</h2><span class="muted small">${w}/${WORDS.length}</span></div>
   <button class="ls-card ${w===WORDS.length?"done":""}" id="toWords"><span class="no">${w===WORDS.length?"✓":"א"}</span><span><span class="tt" style="display:block">המילים שבעזרתן מכוונים את Claude</span><span class="rl" style="display:block">היררכיה, סקאלה, רווח לבן, קירבה ועוד. לוחצים על מילה כדי לראות את ההסבר.</span></span></button>
   <div class="alert" style="margin-top:18px"><span class="dot" style="background:var(--brand)"></span><div><b>איך מכוונים את Claude</b><span class="muted small">צילום מסך של אתר שאתה אוהב, ותכונה אחת מדויקת. למשל: "הפתיחה כמו בהורמוזי, רק כותרת, שורה וכפתור". בכל שיעור יש משפט מוכן להעתקה.</span></div></div>`;
  $("#back").onclick=()=>go({page:"home"});
  document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>go({page:"lesson",lid:b.dataset.l}));
  $("#toWords").onclick=()=>go({page:"words"});
- bottom(next?`<button class="btn primary" id="lgo">${LESSONS.some(lessonDone)?"להמשיך":"להתחיל"}: שיעור ${next.n}, ${esc(next.title)}</button>`:`<button class="btn primary" id="lgo">לחזור על השיעור הראשון</button>`);
+ bottom(next?`<button class="btn primary" id="lgo">${LESSONS.some(lessonDone)?"להמשיך":"להתחיל"}: ${esc(domName(domOf(next)))} ${next.n}, ${esc(next.title)}</button>`:`<button class="btn primary" id="lgo">לחזור על השיעור הראשון</button>`);
  $("#lgo").onclick=()=>go({page:"lesson",lid:(next||LESSONS[0]).id});
 }
 
 function renderLesson(){
- const k=LESSONS.findIndex(x=>x.id===view.lid);const l=LESSONS[k<0?0:k];
- $("#topTag").textContent=`שיעור ${l.n} מתוך ${LESSONS.length}`;
+ const l0=LESSONS.find(x=>x.id===view.lid)||LESSONS[0];const dl=inDom(domOf(l0));const k=dl.indexOf(l0);const l=l0;const sale=domOf(l)==="s";
+ $("#topTag").textContent=`${domName(domOf(l))} · שיעור ${l.n} מתוך ${dl.length}`;
  $("#app").innerHTML=`
   <button class="back" id="back">› כל השיעורים</button>
-  <div class="lesson-h"><div class="k">עיקרון ${l.n} · ${esc(l.title)}</div><div class="rule">${esc(l.rule)}</div></div>
+  <div class="lesson-h"><div class="k">${sale?"מכירה, שיעור":"עיקרון"} ${l.n} · ${esc(l.title)}</div><div class="rule">${esc(l.rule)}</div></div>
   <section class="l-sec"><h2>לפני ואחרי</h2>
-   <div class="cmp"><figure><figcaption>לפני</figcaption>${l.before}<div class="note">${esc(l.bNote)}</div></figure><figure><figcaption>אחרי</figcaption>${l.after}<div class="note">${esc(l.aNote)}</div></figure></div>${l.extra||""}</section>
+   <div class="cmp${l.stack?" one":""}"><figure><figcaption>לפני</figcaption>${l.before}<div class="note">${esc(l.bNote)}</div></figure><figure><figcaption>אחרי</figcaption>${l.after}<div class="note">${esc(l.aNote)}</div></figure></div>${l.extra||""}</section>
   <section class="l-sec"><h2>למה זה עובד</h2>${l.why.map(p=>`<p>${esc(p)}</p>`).join("")}</section>
+  ${(l.more||[]).map(s=>`<section class="l-sec"><h2>${esc(s.h)}</h2>${s.html}</section>`).join("")}
   <section class="l-sec"><h2>המספרים</h2><table class="l-tab">${l.nums.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</table></section>
-  <section class="l-sec"><h2>מבחן העין, על כל אתר</h2><ol class="l-steps">${l.eye.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></section>
+  <section class="l-sec"><h2>${esc(l.eyeT||"מבחן העין, על כל אתר")}</h2><ol class="l-steps">${l.eye.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></section>
   <section class="l-sec"><h2>הטעות הנפוצה</h2><div class="l-mist">${esc(l.mistake)}</div></section>
   <section class="l-sec"><h2>${esc(l.caseT||"מה זה עשה אצל הלל")}</h2><div class="l-case">${l.hillel}</div></section>
   <section class="l-sec"><h2>בוחן</h2><div id="qzBox">${l.quiz.map((q,i)=>qzHTML(l,q,i)).join("")}</div></section>
@@ -1113,7 +1174,7 @@ function renderLesson(){
  $("#back").onclick=()=>go({page:"learn"});
  $("#say").onclick=()=>copyText(l.say);
  bindQuiz(l);
- const prev=LESSONS[k-1],next=LESSONS[k+1];
+ const prev=dl[k-1],next=dl[k+1];
  bottom(`${prev?`<button class="btn ghost" id="lprev">› ${prev.n}</button>`:""}<button class="btn primary" id="lnext">${next?`לשיעור ${next.n}: ${esc(next.title)}`:"לכל השיעורים"}</button>`);
  if(prev)$("#lprev").onclick=()=>go({page:"lesson",lid:prev.id});
  $("#lnext").onclick=()=>{if(!lessonDone(l)&&!confirm("הבוחן של השיעור הזה עוד לא עבר. להמשיך בכל זאת?"))return;go(next?{page:"lesson",lid:next.id}:{page:"learn"})};
