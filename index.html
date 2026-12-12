@@ -786,7 +786,7 @@ function renderUnsentEdit(){
    <div class="us-2">${f("since","מוכן מתאריך","date")}${f("target","יעד לשליחה","date")}</div>
    ${f("note","הערה","text")}
   </div>
-  ${isNew?"":`<button class="btn ghost danger" id="ufDel" style="width:100%">מחק מהרשימה</button>`}`;
+  ${isNew?`<details class="card us-imp"><summary><b>הדבקה מ-Claude</b> <span class="muted small">(כמה לקוחות בבת אחת)</span></summary><div class="field"><label for="ufImp">מדביקים כאן את הקוד ש-Claude שלח</label><textarea id="ufImp" rows="4" dir="ltr"></textarea></div><button class="btn primary" id="ufImpGo" style="width:100%;min-height:48px">הוסף לרשימה</button></details>`:`<button class="btn ghost danger" id="ufDel" style="width:100%">מחק מהרשימה</button>`}`;
  bottom(`<button class="btn ghost" id="ufCancel">ביטול</button><button class="btn primary" id="ufSave">שמור</button>`);
  $("#ufCancel").onclick=()=>go({page:"home"});
  $("#ufSave").onclick=()=>{
@@ -795,6 +795,11 @@ function renderUnsentEdit(){
   const d={name:v("name"),handle:v("handle").replace(/^@/,""),ready:v("ready"),link:v("link"),missing:v("missing"),since:v("since")||TODAY(),target:v("target"),note:v("note")};
   if(isNew)S.unsent.push({id:"u"+Math.random().toString(36).slice(2,9),status:"wait",sentDate:"",...d});else Object.assign(S.unsent.find(y=>y.id===view.uid),d);
   save();go({page:"home"});toast("נשמר");
+ };
+ const ig=$("#ufImpGo");if(ig)ig.onclick=()=>{
+  let arr;try{arr=JSON.parse($("#ufImp").value.trim());if(!Array.isArray(arr))arr=[arr]}catch(e){toast("הקוד לא תקין. להעתיק שוב מהשיחה");return}
+  let n=0;arr.forEach(r=>{if(!r||!r.name)return;const id=r.id||("u"+Math.random().toString(36).slice(2,9));const d={id,name:String(r.name),handle:String(r.handle||"").replace(/^@/,""),ready:String(r.ready||""),link:String(r.link||""),missing:String(r.missing||""),since:r.since||TODAY(),target:r.target||"",note:String(r.note||"")};const ex=S.unsent.find(y=>y.id===id);if(ex)Object.assign(ex,d);else{S.unsent.push({status:"wait",sentDate:"",...d});delete S.deleted[id]}n++});
+  if(!n){toast("לא נמצא לקוח בקוד");return}save();go({page:"home"});toast(`נוספו ${n} לקוחות`);
  };
  const del=$("#ufDel");if(del)del.onclick=()=>{if(!confirm("למחוק מהרשימה?"))return;S.deleted[view.uid]=Date.now();S.unsent=S.unsent.filter(y=>y.id!==view.uid);save();go({page:"home"})};
 }
