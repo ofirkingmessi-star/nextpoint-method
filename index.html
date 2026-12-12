@@ -73,6 +73,23 @@ h2{font-size:18px;margin:0;font-weight:700}
 .client .meta{font-size:13px;color:var(--muted)}
 .client .grow{flex:1;min-width:0}
 .client .arrow{color:var(--dim);font-size:18px}
+.us{margin:16px 0 6px;padding:16px 14px 14px;border:2px solid var(--brand);border-radius:18px;background:#141a06}
+.us-h{display:flex;align-items:center;gap:10px}.us h1{margin:0;font-size:24px}
+.us-n{min-width:32px;height:32px;padding:0 9px;border-radius:99px;background:var(--bad);color:#111;font-weight:800;display:grid;place-items:center;font-size:17px}.us-n.zero{background:var(--brand)}
+.us-sub{margin:4px 0 10px;color:#d6d4cb;font-size:14px}
+.us-item{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px;margin:10px 0}
+.us-item.late{border-color:#5a2c26}
+.us-top{display:flex;gap:10px;align-items:flex-start}.us-nm{font-size:19px;font-weight:800;line-height:1.25}
+.us-days{font-size:13px;font-weight:800;padding:4px 10px;border-radius:99px;border:1px solid #45531b;color:var(--brand);white-space:nowrap}
+.us-days.late{color:#111;background:var(--bad);border-color:var(--bad)}
+.us-miss{margin:10px 0 6px;padding:9px 11px;border-radius:10px;background:#231f0d;border-inline-start:3px solid var(--warn);font-size:15px}
+.us-miss b{color:var(--warn)}
+.us-row{font-size:14px;margin:4px 0}.us-row b{color:var(--text)}.us-late{color:var(--bad);font-weight:700}
+.us-btns{display:flex;gap:8px;margin-top:12px}.us-btns .btn{min-height:48px;display:grid;place-items:center;text-decoration:none;color:inherit}
+.us-btns .us-sent{flex:1;font-size:17px;color:var(--brandInk)}
+.us-add{width:100%;min-height:48px;margin-top:4px;border-style:dashed}
+.us-done{margin-top:10px}.us-drow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.us-drow .btn{padding:8px 12px}
+.us-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.us-2 .field{margin:12px 0}
 .sec-h{display:flex;align-items:baseline;justify-content:space-between;margin:26px 0 4px}
 details.closed summary{cursor:pointer;color:var(--muted);font-size:14px;padding:8px 0}
 /* client page */
@@ -530,10 +547,14 @@ let S;
 try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
 if(!S||!Array.isArray(S.clients))S=seed();
 if(!S.deleted||typeof S.deleted!=="object")S.deleted={};
+/* מוכן ולא נשלח: רשימה נפרדת (S.unsent). בלי פרטי לקוחות בקוד, כי הריפו ציבורי */
+function unsentSeed(){return[]}
+function fixUnsent(){if(!Array.isArray(S.unsent))S.unsent=[];if(!S.unsentSeeded){S.unsentSeeded=true;const have=new Set(S.unsent.map(x=>x.id));unsentSeed().forEach(x=>{if(!have.has(x.id)&&!S.deleted[x.id])S.unsent.push(x)})}}
+fixUnsent();
 /* כל לקוח מקבל חותמת זמן (u) כשמשהו בו משתנה. בסנכרון, הגרסה החדשה יותר של כל לקוח מנצחת */
 const sig=c=>{const {u,...r}=c;return JSON.stringify(r)};
-const snap=new Map();S.clients.forEach(c=>snap.set(c.id,sig(c)));
-function stamp(){const now=Date.now();S.clients.forEach(c=>{const x=sig(c);if(snap.get(c.id)!==x){c.u=now;snap.set(c.id,x)}})}
+const snap=new Map();S.clients.forEach(c=>snap.set(c.id,sig(c)));S.unsent.forEach(c=>snap.set(c.id,sig(c)));
+function stamp(){const now=Date.now();[...S.clients,...(S.unsent||[])].forEach(c=>{const x=sig(c);if(snap.get(c.id)!==x){c.u=now;snap.set(c.id,x)}})}
 let pushT;
 function save(){stamp();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("לא נשמר. הדפדפן חוסם שמירה")}clearTimeout(pushT);pushT=setTimeout(()=>sync(),2500)}
 try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
@@ -551,7 +572,7 @@ async function gh(method,path,body){
  if(!r.ok)throw new Error("GitHub החזיר שגיאה "+r.status);
  return r.json();
 }
-const payload=()=>JSON.stringify({v:2,clients:S.clients,deleted:S.deleted});
+const payload=()=>JSON.stringify({v:2,clients:S.clients,deleted:S.deleted,unsent:S.unsent||[]});
 function merge(R,first){
  const del={...S.deleted};Object.entries(R.deleted||{}).forEach(([k,t])=>{del[k]=Math.max(del[k]||0,t)});
  const map=new Map();
@@ -560,6 +581,8 @@ function merge(R,first){
  let list=[...map.values()];
  if(first){const byName=new Map();list.forEach(c=>{const n=(c.name||"").trim();const ex=byName.get(n);if(!ex||(c.u||0)>(ex.u||0))byName.set(n,c)});list=[...byName.values()]}
  S.clients=list;S.deleted=del;
+ const um=new Map();const ua=c=>{if(!c||!c.id)return;if(del[c.id]&&del[c.id]>=(c.u||0))return;const ex=um.get(c.id);if(!ex||(c.u||0)>(ex.u||0))um.set(c.id,c)};
+ (R.unsent||[]).forEach(ua);(S.unsent||[]).forEach(ua);S.unsent=[...um.values()];S.unsentSeeded=true;
 }
 let syncing=false,again=false,pendingRender=false;
 async function sync(){
@@ -570,14 +593,14 @@ async function sync(){
   const g=await gh("GET","/gists/"+SY.gist);
   const f=g.files&&g.files[FILE];let R={};
   if(f){const txt=f.truncated?await (await fetch(f.raw_url,{cache:"no-store"})).text():(f.content||"");try{R=JSON.parse(txt||"{}")}catch(e){R={}}}
-  const before=JSON.stringify([S.clients,S.deleted]);
+  const before=JSON.stringify([S.clients,S.deleted,S.unsent]);
   merge(R,SY.first);SY.first=false;
-  S.clients.forEach(c=>snap.set(c.id,sig(c)));
+  S.clients.forEach(c=>snap.set(c.id,sig(c)));S.unsent.forEach(c=>snap.set(c.id,sig(c)));
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   const out=payload();
-  if(out!==JSON.stringify({v:2,clients:R.clients||[],deleted:R.deleted||{}}))await gh("PATCH","/gists/"+SY.gist,{files:{[FILE]:{content:out}}});
+  if(out!==JSON.stringify({v:2,clients:R.clients||[],deleted:R.deleted||{},unsent:R.unsent||[]}))await gh("PATCH","/gists/"+SY.gist,{files:{[FILE]:{content:out}}});
   SY.last=Date.now();SY.err="";saveSY();
-  if(JSON.stringify([S.clients,S.deleted])!==before)softRender();
+  if(JSON.stringify([S.clients,S.deleted,S.unsent])!==before)softRender();
  }catch(e){SY.err=e.message||"אין חיבור";saveSY()}
  syncing=false;syncUI();
  if(again){again=false;sync()}
@@ -665,7 +688,9 @@ function renderHome(){
   if(c.sent&&c.sentDate&&c.status==="נשלחה")meta+=` · נשלח לפני ${daysSince(c.sentDate)} ימים`;
   return `<button class="client" data-open="${c.id}"><div class="grow"><div class="row" style="gap:8px"><span class="nm">${esc(c.name)}</span>${chip(c.status)}</div><div class="meta">${esc(meta)||"&nbsp;"}</div>${p&&c.status!=="לא"?`<div class="meta">${esc(cur.short)} · ${p.done}/${p.total}</div>`:""}</div><span class="arrow">‹</span></button>`;
  };
+ fixUnsent();
  $("#app").innerHTML=`
+  ${unsentCard()}
   <div class="qrow"><button class="quickbtn" id="quickHome">⚡ צ'קליסט מהיר<span>13 סעיפים, דקה אחת</span></button><button class="quickbtn gen" id="genHome">צ'קליסט כללי<span>25 סעיפים, 6 קטגוריות</span></button></div>
   <button class="learnbtn" id="learnHome"><span class="lb-t">למידה · ${LESSONS.length} שיעורים: עיצוב ומכירה</span><span class="lb-s">${learnSummary()}</span><span class="lb-bar"><i style="width:${learnPct()}%"></i></span></button>
   <h1>מה הכי חשוב עכשיו</h1>
@@ -701,6 +726,7 @@ function renderHome(){
  bottom(`<button class="btn primary" id="newC">+ לקוח חדש</button>`);
  document.querySelectorAll("[data-open]").forEach(el=>el.onclick=()=>openClient(el.dataset.open));
  $("#newC").onclick=newClient;
+ wireUnsent();
  $("#learnHome").onclick=()=>go({page:"learn"});
  $("#genHome").onclick=()=>{view.from="home";const c=S.clients.find(x=>x.id===S.lastId)||S.clients.find(x=>BUILDING.includes(x.status))||S.clients[0];if(!c)return newClient();go({page:"general",id:c.id})};
  $("#quickHome").onclick=()=>{view.from="home";const c=S.clients.find(x=>x.id===S.lastId)||S.clients.find(x=>BUILDING.includes(x.status))||S.clients[0];if(!c)return newClient();go({page:"quick",id:c.id})};
@@ -710,6 +736,67 @@ function renderHome(){
  $("#exp").onclick=()=>{const b=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const u=URL.createObjectURL(b);const l=document.createElement("a");l.href=u;l.download=`nextpoint-backup-${TODAY()}.json`;document.body.append(l);l.click();l.remove();URL.revokeObjectURL(u);toast("הגיבוי נשמר בהורדות")};
  $("#imp").onclick=()=>$("#impFile").click();
  $("#impFile").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.clients))throw 0;if(confirm("לטעון את הגיבוי? הנתונים הנוכחיים יוחלפו.")){S=d;if(!S.deleted)S.deleted={};S.clients.forEach(c=>{c.u=Date.now();snap.set(c.id,sig(c))});save();render();toast("הגיבוי נטען")}}catch(err){toast("הקובץ לא תקין")}};r.readAsText(f)};
+}
+/* ============ מוכן ולא נשלח ============ */
+function unsentCard(){
+ const w=S.unsent.filter(x=>x.status!=="sent").sort((a,b)=>(a.since||"9").localeCompare(b.since||"9"));
+ const done=S.unsent.filter(x=>x.status==="sent").sort((a,b)=>(b.sentDate||"").localeCompare(a.sentDate||""));
+ const item=x=>{
+  const d=daysSince(x.since);const late=d!==null&&d>=1;
+  const t=x.target?daysUntil(x.target):null;
+  const tgt=x.target?(t<0?`<span class="us-late">היעד עבר לפני ${-t} ימים</span>`:t===0?`<span class="us-late">היעד: היום</span>`:t===1?"יעד: מחר":`יעד: בעוד ${t} ימים`):"";
+  return `<div class="us-item ${late?"late":""}">
+   <div class="us-top"><div class="grow"><div class="us-nm">${esc(x.name)}</div>${x.handle?`<div class="meta"><bdi dir="ltr">@${esc(x.handle)}</bdi></div>`:""}</div>
+    <span class="us-days ${late?"late":""}">${d===null?"":d===0?"מוכן מהיום":`מחכה ${d} ${d===1?"יום":"ימים"}`}</span></div>
+   ${x.missing?`<div class="us-miss"><b>מה נשאר:</b> ${esc(x.missing)}</div>`:""}
+   ${x.ready?`<div class="us-row"><b>מוכן:</b> ${esc(x.ready)}</div>`:""}
+   ${tgt||x.note?`<div class="us-row muted">${tgt}${tgt&&x.note?" · ":""}${esc(x.note||"")}</div>`:""}
+   <div class="us-btns">
+    <button class="btn primary us-sent" data-usent="${x.id}">✓ נשלח</button>
+    ${x.link?`<a class="btn" href="${esc(x.link)}" target="_blank" rel="noopener">פתח ↗</a>`:""}
+    <button class="btn ghost" data-uedit="${x.id}">עריכה</button>
+   </div></div>`;
+ };
+ return `<section class="us" aria-label="מוכן ולא נשלח">
+  <div class="us-h"><h1>מוכן ולא נשלח</h1><span class="us-n ${w.length?"":"zero"}">${w.length}</span></div>
+  <p class="us-sub">${w.length?"מה שמוכן נשלח היום. כל יום שמחכה, מישהו אחר פונה אליו.":"הכול נשלח. אפשר לפתוח לקוח חדש."}</p>
+  ${w.map(item).join("")}
+  <button class="btn us-add" id="usAdd">+ הוסף לקוח לרשימה</button>
+  ${done.length?`<details class="closed us-done"><summary>נשלח (${done.length})</summary>${done.map(x=>`<div class="us-drow"><span class="grow"><b>${esc(x.name)}</b> <span class="muted small">· נשלח ${esc(fmtD(x.sentDate))}</span></span><button class="btn ghost small" data-uback="${x.id}">החזר</button></div>`).join("")}</details>`:""}
+ </section>`;
+}
+const fmtD=d=>d?d.slice(8,10)+"."+d.slice(5,7):"";
+function wireUnsent(){
+ document.querySelectorAll("[data-usent]").forEach(b=>b.onclick=()=>{const x=S.unsent.find(y=>y.id===b.dataset.usent);if(!x)return;if(!confirm(`לסמן ש${x.name} נשלח היום?`))return;x.status="sent";x.sentDate=TODAY();save();render();toast("נשלח ✓ כל הכבוד")});
+ document.querySelectorAll("[data-uback]").forEach(b=>b.onclick=()=>{const x=S.unsent.find(y=>y.id===b.dataset.uback);if(!x)return;x.status="wait";x.sentDate="";save();render()});
+ document.querySelectorAll("[data-uedit]").forEach(b=>b.onclick=()=>go({page:"unsent",uid:b.dataset.uedit}));
+ const a=$("#usAdd");if(a)a.onclick=()=>go({page:"unsent",uid:null});
+}
+function renderUnsentEdit(){
+ $("#topTag").textContent="מוכן ולא נשלח";
+ const x=S.unsent.find(y=>y.id===view.uid)||{name:"",handle:"",ready:"",link:"",missing:"",since:TODAY(),target:"",note:""};
+ const isNew=!view.uid;
+ const f=(k,l,type="text",hint="")=>`<div class="field"><label for="uf_${k}">${l}</label>${type==="area"?`<textarea id="uf_${k}" rows="3">${esc(x[k]||"")}</textarea>`:`<input id="uf_${k}" type="${type}" value="${esc(x[k]||"")}" ${type==="text"&&k==="handle"?'dir="ltr" autocapitalize="off"':""} ${k==="link"?'dir="ltr" inputmode="url"':""}>`}${hint?`<div class="hint">${hint}</div>`:""}</div>`;
+ $("#app").innerHTML=`<h1>${isNew?"לקוח חדש לרשימה":"עריכה"}</h1>
+  <div class="card">
+   ${f("name","שם הלקוח")}${f("handle","שם משתמש באינסטגרם","text","בלי @")}
+   ${f("missing","מה נשאר לפני שליחה","area","זה מה שיופיע הכי בולט")}
+   ${f("ready","מה מוכן","area")}
+   ${f("link","קישור (פתיחה, אתר)","url")}
+   <div class="us-2">${f("since","מוכן מתאריך","date")}${f("target","יעד לשליחה","date")}</div>
+   ${f("note","הערה","text")}
+  </div>
+  ${isNew?"":`<button class="btn ghost danger" id="ufDel" style="width:100%">מחק מהרשימה</button>`}`;
+ bottom(`<button class="btn ghost" id="ufCancel">ביטול</button><button class="btn primary" id="ufSave">שמור</button>`);
+ $("#ufCancel").onclick=()=>go({page:"home"});
+ $("#ufSave").onclick=()=>{
+  const v=k=>$("#uf_"+k).value.trim();
+  if(!v("name")){toast("חסר שם");return}
+  const d={name:v("name"),handle:v("handle").replace(/^@/,""),ready:v("ready"),link:v("link"),missing:v("missing"),since:v("since")||TODAY(),target:v("target"),note:v("note")};
+  if(isNew)S.unsent.push({id:"u"+Math.random().toString(36).slice(2,9),status:"wait",sentDate:"",...d});else Object.assign(S.unsent.find(y=>y.id===view.uid),d);
+  save();go({page:"home"});toast("נשמר");
+ };
+ const del=$("#ufDel");if(del)del.onclick=()=>{if(!confirm("למחוק מהרשימה?"))return;S.deleted[view.uid]=Date.now();S.unsent=S.unsent.filter(y=>y.id!==view.uid);save();go({page:"home"})};
 }
 function curStage(c){
  return {"התאמה":"fit","ניתוח":"s1","כיוונים":"s1b","סקיצה":"s2","מוכן לשליחה":"s4","נשלחה":"s5","מתעניין":"s5","הסכם":"s5","חי":"s5","לא":"s5"}[c.status]||"fit";
@@ -1359,7 +1446,7 @@ function renderWords(){
 
 /* ============ ניווט ============ */
 function bottom(h){$("#bottomIn").innerHTML=h;$("#bottom").classList.remove("hide")}
-function render(){view.page==="learn"?renderLearn():view.page==="lesson"?renderLesson():view.page==="words"?renderWords():view.page==="client"?renderClient():view.page==="call"?renderCall():view.page==="quick"?renderQuick():view.page==="general"?renderGeneral():renderHome()}
+function render(){view.page==="learn"?renderLearn():view.page==="lesson"?renderLesson():view.page==="words"?renderWords():view.page==="client"?renderClient():view.page==="call"?renderCall():view.page==="quick"?renderQuick():view.page==="general"?renderGeneral():view.page==="unsent"?renderUnsentEdit():renderHome()}
 render();
 sync();
 if("serviceWorker" in navigator&&isSecureContext)navigator.serviceWorker.register("sw.js").catch(()=>{});
