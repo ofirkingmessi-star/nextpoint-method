@@ -547,9 +547,9 @@ let S;
 try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
 if(!S||!Array.isArray(S.clients))S=seed();
 if(!S.deleted||typeof S.deleted!=="object")S.deleted={};
-/* מוכן ולא נשלח: רשימה נפרדת (S.unsent). בלי פרטי לקוחות בקוד, כי הריפו ציבורי */
-function unsentSeed(){return[]}
-function fixUnsent(){if(!Array.isArray(S.unsent))S.unsent=[];if(!S.unsentSeeded){S.unsentSeeded=true;const have=new Set(S.unsent.map(x=>x.id));unsentSeed().forEach(x=>{if(!have.has(x.id)&&!S.deleted[x.id])S.unsent.push(x)})}}
+/* מוכן ולא נשלח: רשימה נפרדת (S.unsent). זרע עם מזהים קבועים (אישור של אופיר, 12.12), בלי טלפונים */
+function unsentSeed(){return[{"id": "u-yonatan", "name": "יהונתן באור", "handle": "dj_yonatan_baur", "missing": "להגיב על סטורי, להקליט את סרטון ההסבר ולשלוח בוואטסאפ", "ready": "פתיחה A וחלק הביקורות באוויר. תסריט והודעה 1 בקובץ הלקוח", "link": "https://ofirkingmessi-star.github.io/dj_yonatan_baur-site/", "since": "2026-12-09", "target": "2026-12-13", "note": "לשלוח לפני אלון, הם מכירים", "status": "wait", "sentDate": ""}, {"id": "u-idan", "name": "עידן בן נאים", "handle": "_idan_ben_naim", "missing": "החלק הנוסף (הוכחה מ-israeli_teens), תסריט, הודעה 1, הקלטה", "ready": "פתיחה D באוויר", "link": "https://ofirkingmessi-star.github.io/_idan_ben_naim-site/", "since": "2026-12-09", "target": "", "note": "אחרי יהונתן", "status": "wait", "sentDate": ""}, {"id": "u-alon", "name": "אלון לב", "handle": "alon_dj__", "missing": "בדיקה בטלפון, חלק נוסף, תסריט, הודעה 1", "ready": "פתיחה באוויר (גרסה 2, ברק זהב)", "link": "https://ofirkingmessi-star.github.io/alon_dj__-site/", "since": "2026-12-12", "target": "", "note": "אחרי יהונתן", "status": "wait", "sentDate": ""}]}
+function fixUnsent(){if(!Array.isArray(S.unsent))S.unsent=[];if((S.unsentSeedV||0)<2){S.unsentSeedV=2;const have=new Set(S.unsent.map(x=>x.id));unsentSeed().forEach(x=>{if(!have.has(x.id)&&!S.deleted[x.id])S.unsent.push(x)})}}
 fixUnsent();
 /* כל לקוח מקבל חותמת זמן (u) כשמשהו בו משתנה. בסנכרון, הגרסה החדשה יותר של כל לקוח מנצחת */
 const sig=c=>{const {u,...r}=c;return JSON.stringify(r)};
@@ -582,7 +582,7 @@ function merge(R,first){
  if(first){const byName=new Map();list.forEach(c=>{const n=(c.name||"").trim();const ex=byName.get(n);if(!ex||(c.u||0)>(ex.u||0))byName.set(n,c)});list=[...byName.values()]}
  S.clients=list;S.deleted=del;
  const um=new Map();const ua=c=>{if(!c||!c.id)return;if(del[c.id]&&del[c.id]>=(c.u||0))return;const ex=um.get(c.id);if(!ex||(c.u||0)>(ex.u||0))um.set(c.id,c)};
- (R.unsent||[]).forEach(ua);(S.unsent||[]).forEach(ua);S.unsent=[...um.values()];S.unsentSeeded=true;
+ (R.unsent||[]).forEach(ua);(S.unsent||[]).forEach(ua);S.unsent=[...um.values()];S.unsentSeedV=2;
 }
 let syncing=false,again=false,pendingRender=false;
 async function sync(){
