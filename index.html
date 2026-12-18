@@ -65,6 +65,14 @@ h2{font-size:18px;margin:0;font-weight:700}
 .metric{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
 .metric .n{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
 .metric .l{font-size:13px;color:var(--muted)}
+.money{background:var(--panel);border:1px solid #45531b;border-radius:12px;padding:12px 14px;margin:0 0 14px}
+.money .mh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.money .mh .n{font-size:26px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums}
+.money .mh .l{font-size:14px;color:var(--muted)}
+.money .mrows{margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
+.money .mrow{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:3px 0}
+.client .meta.cn{color:var(--text);opacity:.85;margin-top:2px}
+.client .meta.nx{color:var(--warn)}
 .goal{height:6px;background:#262624;border-radius:9px;overflow:hidden;margin-top:6px}
 .goal i{display:block;height:100%;background:var(--text);border-radius:9px}
 /* client list */
@@ -508,7 +516,7 @@ const GENERAL=[
   {id:"g24",t:"בדקתי טעינה ותמונות",w:"האם הטעינה מהירה? אין שגיאות בקונסול?"},
   {id:"g25",t:"בדקתי נגישות ו-SEO בסיסי",w:"כותרת עמוד ותיאור למנועי חיפוש. בסקיצה יש noindex בכוונה, אז SEO נבדק באתר הסופי."}]}
 ];
-const STATUSES=["התאמה","ניתוח","כיוונים","סקיצה","מוכן לשליחה","נשלחה","מתעניין","הסכם","חי","לא"];
+const STATUSES=["התאמה","ניתוח","כיוונים","סקיצה","מוכן לשליחה","נשלחה","מתעניין","ממתין","הסכם","חי","לא"];
 const BUILDING=["ניתוח","כיוונים","סקיצה","מוכן לשליחה"];
 const SOURCES=["אינסטגרם","גוגל מפות","היכרות אישית","פנה אליי","אחר"];
 const BRIEF=[
@@ -572,7 +580,7 @@ async function gh(method,path,body){
  if(!r.ok)throw new Error("GitHub החזיר שגיאה "+r.status);
  return r.json();
 }
-const payload=()=>JSON.stringify({v:2,clients:S.clients,deleted:S.deleted,unsent:S.unsent||[]});
+const payload=()=>JSON.stringify({v:2,clients:S.clients,deleted:S.deleted,unsent:S.unsent||[],meta:S.meta||{}});
 function merge(R,first){
  const del={...S.deleted};Object.entries(R.deleted||{}).forEach(([k,t])=>{del[k]=Math.max(del[k]||0,t)});
  const map=new Map();
@@ -581,6 +589,7 @@ function merge(R,first){
  let list=[...map.values()];
  if(first){const byName=new Map();list.forEach(c=>{const n=(c.name||"").trim();const ex=byName.get(n);if(!ex||(c.u||0)>(ex.u||0))byName.set(n,c)});list=[...byName.values()]}
  S.clients=list;S.deleted=del;
+ if(R.meta&&(R.meta.lastUpdate||"")>((S.meta||{}).lastUpdate||""))S.meta={...(S.meta||{}),...R.meta};
  const um=new Map();const ua=c=>{if(!c||!c.id)return;if(del[c.id]&&del[c.id]>=(c.u||0))return;const ex=um.get(c.id);if(!ex||(c.u||0)>(ex.u||0))um.set(c.id,c)};
  (R.unsent||[]).forEach(ua);(S.unsent||[]).forEach(ua);S.unsent=[...um.values()];S.unsentSeedV=2;
 }
@@ -593,14 +602,14 @@ async function sync(){
   const g=await gh("GET","/gists/"+SY.gist);
   const f=g.files&&g.files[FILE];let R={};
   if(f){const txt=f.truncated?await (await fetch(f.raw_url,{cache:"no-store"})).text():(f.content||"");try{R=JSON.parse(txt||"{}")}catch(e){R={}}}
-  const before=JSON.stringify([S.clients,S.deleted,S.unsent]);
+  const before=JSON.stringify([S.clients,S.deleted,S.unsent,S.meta]);
   merge(R,SY.first);SY.first=false;
   S.clients.forEach(c=>snap.set(c.id,sig(c)));S.unsent.forEach(c=>snap.set(c.id,sig(c)));
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   const out=payload();
-  if(out!==JSON.stringify({v:2,clients:R.clients||[],deleted:R.deleted||{},unsent:R.unsent||[]}))await gh("PATCH","/gists/"+SY.gist,{files:{[FILE]:{content:out}}});
+  if(out!==JSON.stringify({v:2,clients:R.clients||[],deleted:R.deleted||{},unsent:R.unsent||[],meta:R.meta||{}}))await gh("PATCH","/gists/"+SY.gist,{files:{[FILE]:{content:out}}});
   SY.last=Date.now();SY.err="";saveSY();
-  if(JSON.stringify([S.clients,S.deleted,S.unsent])!==before)softRender();
+  if(JSON.stringify([S.clients,S.deleted,S.unsent,S.meta])!==before)softRender();
  }catch(e){SY.err=e.message||"אין חיבור";saveSY()}
  syncing=false;syncUI();
  if(again){again=false;sync()}
@@ -658,35 +667,48 @@ function go(v){view={...view,...v};render();window.scrollTo(0,0)}
 $("#homeLink").onclick=e=>{e.preventDefault();go({page:"home"})};
 
 function alerts(){
- const out=[];const cs=S.clients;
- cs.filter(c=>c.status==="מתעניין").forEach(c=>{const d=daysSince(c.lastContact||c.sentDate);if(d===null||d>=2)out.push({c:"bad",b:`${c.name} מתעניין ומחכה להמשך${d!==null?` (${d} ימים)`:""}`,t:"לפני כל עבודה אחרת. Claude כותב הודעה קצרה בקול שלך.",id:c.id})});
- cs.filter(c=>c.deadline&&!["לא","חי"].includes(c.status)).forEach(c=>{const d=daysUntil(c.deadline);if(d!==null&&d>=0&&d<=30)out.push({c:(!c.sent||d<=7)?"bad":"warn",b:`${c.name}: נשארו ${d} ימים לתאריך היעד`,t:c.sent?"כבר נשלח. לוודא שיש המשך.":"עוד לא נשלח. כל יום שעובר מקטין את הערך שלו.",id:c.id})});
+ const out=[];const cs=S.clients;const live=c=>!["לא","חי"].includes(c.status);
+ const nx=[];
+ cs.filter(c=>c.next&&live(c)).forEach(c=>{const d=daysUntil(c.next);const w=c.nextWhat||"המשך";if(d<=0)nx.push({c:"bad",b:`${c.name}: ${w}`,t:d===0?"היום.":`באיחור של ${-d} ${-d===1?"יום":"ימים"}.`,id:c.id,o:d});else if(d<=2)nx.push({c:"warn",b:`${c.name}: ${w}`,t:d===1?"מחר.":`בעוד ${d} ימים.`,id:c.id,o:d})});
+ nx.sort((x,y)=>x.o-y.o);out.push(...nx);
+ cs.filter(c=>c.status==="מתעניין"&&!c.next).forEach(c=>{const d=daysSince(c.lastContact||c.sentDate);if(d===null||d>=2)out.push({c:"bad",b:`${c.name} מתעניין ומחכה להמשך${d!==null?` (${d} ימים)`:""}`,t:"לפני כל עבודה אחרת. Claude כותב הודעה קצרה בקול שלך.",id:c.id})});
+ cs.filter(c=>c.deadline&&live(c)).forEach(c=>{const d=daysUntil(c.deadline);if(d!==null&&d>=0&&d<=30)out.push({c:(!c.sent||d<=7)?"bad":"warn",b:`${c.name}: נשארו ${d} ימים לתאריך היעד`,t:c.sent?"כבר נשלח. לוודא שיש המשך.":"עוד לא נשלח. כל יום שעובר מקטין את הערך שלו.",id:c.id})});
  const ready=cs.filter(c=>c.status==="מוכן לשליחה");
  if(ready.length)out.push({c:"bad",b:`${ready.map(c=>c.name).join(", ")}: מוכן ולא נשלח`,t:"סקיצה שלא נשלחה שווה אפס. לשלוח לפני שפותחים משהו חדש."});
  const building=cs.filter(c=>BUILDING.includes(c.status));
  if(building.length>=2)out.push({c:"warn",b:`${building.length} אתרים פתוחים בו זמנית`,t:"לסיים ולשלוח אחד לפני שמתחילים עוד אחד."});
- cs.filter(c=>c.status==="נשלחה"&&!c.replied).forEach(c=>{const d=daysSince(c.sentDate);if(d!==null&&d>=7)out.push({c:"warn",b:`${c.name}: ${d} ימים בלי תשובה`,t:"תזכורת אחת קצרה, ואם אין תשובה, לסגור ולמחוק את הריפו.",id:c.id})});
+ cs.filter(c=>c.status==="נשלחה"&&!c.replied&&!c.next&&!c.bulk).forEach(c=>{const d=daysSince(c.sentDate);if(d!==null&&d>=7)out.push({c:"warn",b:`${c.name}: ${d} ימים בלי תשובה`,t:"תזכורת אחת קצרה, ואם אין תשובה, לסגור ולמחוק את הריפו.",id:c.id})});
  return out;
 }
 function metrics(){
- const cs=S.clients;
- return{sent:cs.filter(c=>c.sent).length,replied:cs.filter(c=>c.replied||["מתעניין","הסכם","חי","לא"].includes(c.status)).length,yes:cs.filter(c=>["הסכם","חי"].includes(c.status)).length}
+ const cs=S.clients;const one=c=>!c.bulk;
+ const sent=cs.reduce((n,c)=>n+(c.bulk?(+c.count||0):(c.sent?1:0)),0);
+ const replied=cs.reduce((n,c)=>n+(c.bulk?(+c.repliedCount||0):((c.replied||["מתעניין","ממתין","הסכם","חי","לא"].includes(c.status))&&c.sent?1:0)),0);
+ const yes=cs.filter(c=>one(c)&&["הסכם","חי"].includes(c.status)).length;
+ const paid=cs.filter(c=>+c.paid>0).sort((a,b)=>b.paid-a.paid);
+ const money=paid.reduce((n,c)=>n+(+c.paid),0);
+ const unknown=cs.filter(c=>c.bulk&&c.sent&&!c.count).map(c=>c.name);
+ return{sent,replied,yes,money,paid,unknown}
 }
+const nis=n=>Number(n||0).toLocaleString("he-IL")+" ₪";
 function chip(st){
- const m={"מתעניין":"hot","מוכן לשליחה":"hot","הסכם":"go","חי":"go","נשלחה":"wait","לא":""};
+ const m={"מתעניין":"hot","מוכן לשליחה":"hot","הסכם":"go","חי":"go","נשלחה":"wait","ממתין":"wait","לא":""};
  return `<span class="chip ${m[st]??""}">${esc(st)}</span>`;
 }
 function renderHome(){
  $("#topTag").textContent="שיטת הבנייה";
  const a=alerts(),m=metrics();
  const open=S.clients.filter(c=>c.status!=="לא"),closed=S.clients.filter(c=>c.status==="לא");
- const order=s=>({"מתעניין":0,"מוכן לשליחה":1,"סקיצה":2,"כיוונים":3,"ניתוח":4,"התאמה":5,"נשלחה":6,"הסכם":7,"חי":8}[s]??9);
- open.sort((x,y)=>order(x.status)-order(y.status));
+ const order=s=>({"מתעניין":0,"מוכן לשליחה":1,"הסכם":2,"ממתין":3,"סקיצה":4,"כיוונים":5,"ניתוח":6,"התאמה":7,"נשלחה":8,"חי":9}[s]??10);
+ const nd=c=>c.next||"9999";
+ open.sort((x,y)=>order(x.status)-order(y.status)||nd(x).localeCompare(nd(y)));
  const clientRow=c=>{
   const cur=STAGES.find(s=>s.id===curStage(c));const p=cur?stageProg(c,cur):null;
   let meta=[c.niche,c.handle?"@"+c.handle:""].filter(Boolean).join(" · ");
   if(c.sent&&c.sentDate&&c.status==="נשלחה")meta+=` · נשלח לפני ${daysSince(c.sentDate)} ימים`;
-  return `<button class="client" data-open="${c.id}"><div class="grow"><div class="row" style="gap:8px"><span class="nm">${esc(c.name)}</span>${chip(c.status)}</div><div class="meta">${esc(meta)||"&nbsp;"}</div>${p&&c.status!=="לא"?`<div class="meta">${esc(cur.short)} · ${p.done}/${p.total}</div>`:""}</div><span class="arrow">‹</span></button>`;
+  if(c.bulk)meta+=` · ${c.count?c.count+" פניות":"כמות: לאמת"}`;
+  const nxt=c.next&&c.status!=="לא"?`<div class="meta nx">המשך ${esc(fmtD(c.next))}: ${esc(c.nextWhat||"")}</div>`:"";
+  return `<button class="client" data-open="${c.id}"><div class="grow"><div class="row" style="gap:8px"><span class="nm">${esc(c.name)}</span>${chip(c.status)}</div><div class="meta">${esc(meta)||"&nbsp;"}</div>${c.note?`<div class="meta cn">${esc(c.note)}</div>`:""}${nxt}${p&&c.status!=="לא"?`<div class="meta">${esc(cur.short)} · ${p.done}/${p.total}</div>`:""}</div><span class="arrow">‹</span></button>`;
  };
  fixUnsent();
  $("#app").innerHTML=`
@@ -694,13 +716,15 @@ function renderHome(){
   <div class="qrow"><button class="quickbtn" id="quickHome">⚡ צ'קליסט מהיר<span>13 סעיפים, דקה אחת</span></button><button class="quickbtn gen" id="genHome">צ'קליסט כללי<span>25 סעיפים, 6 קטגוריות</span></button></div>
   <button class="learnbtn" id="learnHome"><span class="lb-t">למידה · ${LESSONS.length} שיעורים: עיצוב ומכירה</span><span class="lb-s">${learnSummary()}</span><span class="lb-bar"><i style="width:${learnPct()}%"></i></span></button>
   <h1>מה הכי חשוב עכשיו</h1>
-  <p class="muted small" style="margin:0">לקוח ראשון משלם בא משליחה, לא מעוד אתר.</p>
+  <p class="muted small" style="margin:0">שיחות ושליחה מביאות כסף, לא עוד אתר.${S.meta&&S.meta.lastUpdate?` · המצב עודכן ב-${esc(fmtD(S.meta.lastUpdate))}`:""}</p>
   ${a.length?a.map(x=>`<div class="alert ${x.c}" ${x.id?`data-open="${x.id}" style="cursor:pointer"`:""}><span class="dot"></span><div><b>${esc(x.b)}</b><span class="muted small">${esc(x.t)}</span></div></div>`).join(""):`<div class="alert ok"><span class="dot"></span><div><b>אין שום דבר דחוף</b><span class="muted small">זמן טוב למצוא את הלקוח הבא (שלב 0).</span></div></div>`}
   <div class="metrics">
-   <div class="metric"><div class="n">${m.sent}<span class="muted" style="font-size:15px;font-weight:500"> / 10</span></div><div class="l">פניות שנשלחו</div><div class="goal"><i style="width:${Math.min(100,m.sent*10)}%"></i></div></div>
+   <div class="metric"><div class="n">${m.sent}</div><div class="l">פניות שנשלחו</div></div>
    <div class="metric"><div class="n">${m.replied}</div><div class="l">ענו</div></div>
    <div class="metric"><div class="n" style="color:${m.yes?"var(--brand)":"var(--text)"}">${m.yes}</div><div class="l">אמרו כן</div></div>
   </div>
+  ${m.unknown.length?`<p class="muted small" style="margin:-6px 0 10px">לא כולל: ${esc(m.unknown.join(", "))} (הכמות עוד לא נספרה)</p>`:""}
+  <div class="money"><div class="mh"><span class="l">כסף שהתקבל</span><span class="n">${nis(m.money)}</span></div>${m.paid.length?`<div class="mrows">${m.paid.map(c=>`<div class="mrow"><span>${esc(c.name)}</span><span>${nis(c.paid)}${c.price?` <span class="muted">· סוכם: ${esc(c.price)}</span>`:""}</span></div>`).join("")}</div>`:`<div class="muted small">עוד לא התקבל כסף.</div>`}</div>
   <div class="sec-h"><h2>לקוחות פתוחים</h2><span class="muted small">${open.length}</span></div>
   ${open.length?open.map(clientRow).join(""):`<div class="empty-state">אין לקוחות פתוחים.</div>`}
   ${closed.length?`<details class="closed"><summary>סגורים (${closed.length})</summary>${closed.map(clientRow).join("")}</details>`:""}
@@ -719,6 +743,12 @@ function renderHome(){
      <li>מדביקים כאן, ושולחים אותו לעצמך כדי להדביק גם בטלפון. אחר כך מוחקים את ההודעה.</li>
     </ol></details>`}
   </div>
+  <div class="sec-h"><h2>עדכון מ-Claude</h2></div>
+  <details class="card"><summary><b>הדבקת עדכון</b> <span class="muted small">(לקוחות, כסף, מוכן ולא נשלח)</span></summary>
+   <p class="muted small" style="margin:8px 0">Claude שולח קוד בסוף כל שלב. מדביקים כאן, וכל לקוח מתעדכן לפי שם המשתמש או השם. מה שסימנת בצ'קליסטים נשמר.</p>
+   <div class="field" style="margin:0 0 10px"><label for="updTxt">הקוד מ-Claude</label><textarea id="updTxt" rows="4" dir="ltr"></textarea></div>
+   <button class="btn primary" id="updGo" style="width:100%;min-height:48px">עדכן</button>
+  </details>
   <div class="sec-h"><h2>גיבוי</h2></div>
   <p class="muted small" style="margin:0 0 8px">הנתונים נשמרים רק בטלפון הזה. גיבוי פעם בשבוע שומר עליהם אם הדפדפן מתנקה.</p>
   <div class="row"><button class="btn ghost" id="exp">שמור גיבוי</button><button class="btn ghost" id="imp">טען גיבוי</button><input type="file" id="impFile" accept=".json,application/json" class="hide"></div>
@@ -733,10 +763,40 @@ function renderHome(){
  const sg=$("#syncGo");if(sg)sg.onclick=()=>{const t=$("#tok").value.trim();if(!/^(ghp_|github_pat_)/.test(t)){toast("הקוד מתחיל ב-ghp_");return}connect(t)};
  const sn=$("#syncNow");if(sn)sn.onclick=()=>sync();
  const so=$("#syncOff");if(so)so.onclick=()=>{if(confirm("לנתק את המכשיר הזה? הנתונים נשארים כאן וב-GitHub, רק הסנכרון נעצר.")){SY={token:"",gist:"",last:0,first:true,err:""};saveSY();render()}};
+ $("#updGo").onclick=()=>{let d;try{d=JSON.parse($("#updTxt").value.trim())}catch(e){toast("הקוד לא תקין. להעתיק שוב מהשיחה");return}if(!d||!Array.isArray(d.clients)){toast("אין לקוחות בקוד");return}const r=applyUpdate(d);alert(`עודכנו ${r.up} לקוחות, נוספו ${r.add}.`+(r.rest.length?`\n\nלא היו בעדכון, ולא נגעתי בהם: ${r.rest.join(", ")}`:"")+(r.us?`\n\nמוכן ולא נשלח: ${r.us} עודכנו.`:""));render()};
  $("#exp").onclick=()=>{const b=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const u=URL.createObjectURL(b);const l=document.createElement("a");l.href=u;l.download=`nextpoint-backup-${TODAY()}.json`;document.body.append(l);l.click();l.remove();URL.revokeObjectURL(u);toast("הגיבוי נשמר בהורדות")};
  $("#imp").onclick=()=>$("#impFile").click();
  $("#impFile").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.clients))throw 0;if(confirm("לטעון את הגיבוי? הנתונים הנוכחיים יוחלפו.")){S=d;if(!S.deleted)S.deleted={};S.clients.forEach(c=>{c.u=Date.now();snap.set(c.id,sig(c))});save();render();toast("הגיבוי נטען")}}catch(err){toast("הקובץ לא תקין")}};r.readAsText(f)};
 }
+/* ============ עדכון מ-Claude ============
+   מעדכן לקוחות קיימים לפי שם משתמש, ואם אין, לפי שם (או aka). צ'קליסטים, התאמה והערות שלב נשמרים. */
+const UPD_F=["name","handle","niche","source","status","sent","sentDate","replied","lastContact","deadline","next","nextWhat","paid","price","note","bulk","count","repliedCount"];
+function applyUpdate(d){
+ const norm=x=>String(x||"").trim().toLowerCase().replace(/^@/,"");
+ const touched=new Set();let up=0,add=0,us=0;
+ d.clients.forEach(r=>{
+  if(!r||!r.name)return;
+  const names=[r.name,...(r.aka||[])].map(norm).filter(Boolean);
+  let c=r.handle?S.clients.find(x=>!touched.has(x.id)&&norm(x.handle)===norm(r.handle)):null;
+  if(!c)c=S.clients.find(x=>!touched.has(x.id)&&names.includes(norm(x.name)));
+  if(!c){c={id:Math.random().toString(36).slice(2,9),name:"",handle:"",niche:"",source:"אינסטגרם",status:"התאמה",sent:false,sentDate:"",replied:false,lastContact:"",deadline:"",brief:{},checks:{},fit:{},notes:{},msg:"",created:TODAY()};S.clients.push(c);add++}else up++;
+  UPD_F.forEach(k=>{if(k in r)c[k]=r[k]});
+  if(r.brief&&typeof r.brief==="object")c.brief={...(c.brief||{}),...r.brief};
+  touched.add(c.id);
+ });
+ if(!Array.isArray(S.unsent))S.unsent=[];
+ (d.unsent||[]).forEach(r=>{
+  if(!r||!r.name)return;
+  let x=S.unsent.find(y=>(r.id&&y.id===r.id)||norm(y.name)===norm(r.name));
+  if(!x){x={id:r.id||("u"+Math.random().toString(36).slice(2,9)),status:"wait",sentDate:"",since:TODAY()};S.unsent.push(x)}
+  ["name","handle","ready","link","missing","since","target","note","status","sentDate"].forEach(k=>{if(k in r)x[k]=r[k]});
+  delete S.deleted[x.id];us++;
+ });
+ S.meta={...(S.meta||{}),lastUpdate:d.date||TODAY()};
+ save();
+ return{up,add,us,rest:S.clients.filter(x=>!touched.has(x.id)).map(x=>x.name)};
+}
+
 /* ============ מוכן ולא נשלח ============ */
 function unsentCard(){
  const w=S.unsent.filter(x=>x.status!=="sent").sort((a,b)=>(a.since||"9").localeCompare(b.since||"9"));
@@ -804,7 +864,7 @@ function renderUnsentEdit(){
  const del=$("#ufDel");if(del)del.onclick=()=>{if(!confirm("למחוק מהרשימה?"))return;S.deleted[view.uid]=Date.now();S.unsent=S.unsent.filter(y=>y.id!==view.uid);save();go({page:"home"})};
 }
 function curStage(c){
- return {"התאמה":"fit","ניתוח":"s1","כיוונים":"s1b","סקיצה":"s2","מוכן לשליחה":"s4","נשלחה":"s5","מתעניין":"s5","הסכם":"s5","חי":"s5","לא":"s5"}[c.status]||"fit";
+ return {"התאמה":"fit","ניתוח":"s1","כיוונים":"s1b","סקיצה":"s2","מוכן לשליחה":"s4","נשלחה":"s5","מתעניין":"s5","ממתין":"s5","הסכם":"s5","חי":"s5","לא":"s5"}[c.status]||"fit";
 }
 function openClient(id){const c=S.clients.find(x=>x.id===id);if(!c)return;go({page:"client",id,stage:curStage(c)})}
 function newClient(){
@@ -830,8 +890,12 @@ function renderClient(){
    <div class="two"><div class="field"><label for="i-niche">תחום</label><input id="i-niche" value="${esc(c.niche)}"></div><div class="field"><label for="i-source">מאיפה הגיע</label><select id="i-source">${SOURCES.map(s=>`<option ${s===c.source?"selected":""}>${s}</option>`).join("")}</select></div></div>
    <div class="two"><div class="field"><label for="i-sent">תאריך שליחה</label><input id="i-sent" type="date" value="${esc(c.sentDate)}"></div><div class="field"><label for="i-last">הודעה אחרונה ממנו</label><input id="i-last" type="date" value="${esc(c.lastContact)}"></div></div>
    <div class="two"><div class="field"><label for="i-dead">תאריך יעד שלו</label><input id="i-dead" type="date" value="${esc(c.deadline)}"><div class="hint">הופעה, השקה, עונה</div></div><div class="field"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;color:var(--text);font-size:15px"><input type="checkbox" id="i-replied" ${c.replied?"checked":""} style="width:20px;height:20px">ענה לי</label></div></div>
+   <div class="two"><div class="field"><label for="i-next">המשך הבא (תאריך)</label><input id="i-next" type="date" value="${esc(c.next||"")}"><div class="hint">מופיע בהתראות בבית</div></div><div class="field"><label for="i-nextw">מה עושים</label><input id="i-nextw" value="${esc(c.nextWhat||"")}" placeholder="הודעת המשך אחת"></div></div>
+   <div class="two"><div class="field"><label for="i-paid">כסף שהתקבל (₪)</label><input id="i-paid" type="number" inputmode="numeric" min="0" value="${esc(c.paid||"")}"></div><div class="field"><label for="i-price">המחיר שסוכם</label><input id="i-price" value="${esc(c.price||"")}" placeholder="למשל 500 ₪"></div></div>
+   <div class="field"><label for="i-note">איפה הוא עומד</label><textarea id="i-note" rows="3">${esc(c.note||"")}</textarea></div>
    <div class="row" style="justify-content:space-between"><button class="btn ghost danger" id="del">מחק לקוח</button><button class="btn" id="closeInfo">סגור</button></div>
   </div>
+  ${c.note||c.next?`<div class="card" style="margin-top:10px">${c.note?`<div style="line-height:1.6">${esc(c.note)}</div>`:""}${c.next?`<div class="muted small" style="margin-top:${c.note?6:0}px;color:var(--warn)">המשך ${esc(fmtD(c.next))}: ${esc(c.nextWhat||"")}</div>`:""}${+c.paid>0||c.price?`<div class="muted small" style="margin-top:6px">כסף: ${nis(c.paid)}${c.price?` · סוכם: ${esc(c.price)}`:""}</div>`:""}</div>`:""}
   <div class="action-box ${act?"":"empty"}"><div class="l">${act?"כל חלק נבחן לפי הפעולה הראשית":"חסרה פעולה ראשית"}</div><div class="v">${act?esc(act):"נקבעת בשלב 1. בלעדיה אין לפי מה לבדוק את האתר."}</div></div>
   <nav class="tabs" id="tabs">${tabs}</nav>
   <section id="stage"></section>
@@ -845,12 +909,13 @@ function renderClient(){
  $("#status").onchange=e=>{
   c.status=e.target.value;
   if(c.status==="נשלחה"&&!c.sent){c.sent=true;if(!c.sentDate)c.sentDate=TODAY()}
-  if(["מתעניין","לא","הסכם"].includes(c.status)){c.replied=true;if(c.status==="מתעניין"&&!c.lastContact)c.lastContact=TODAY()}
+  if(["מתעניין","ממתין","לא","הסכם"].includes(c.status)){c.replied=true;if(c.status==="מתעניין"&&!c.lastContact)c.lastContact=TODAY()}
   save();toast("הסטטוס עודכן. לעדכן גם את קובץ המעקב");go({stage:curStage(c)});
  };
  const bind=(id,k,fn)=>{$(id).onchange=e=>{c[k]=fn?fn(e.target):e.target.value;save();if(k==="name")$("#topTag").textContent=c.name}};
  bind("#i-name","name");bind("#i-handle","handle",t=>t.value.replace(/^@/,"").trim());bind("#i-niche","niche");bind("#i-source","source");
  bind("#i-sent","sentDate");bind("#i-last","lastContact");bind("#i-dead","deadline");
+ bind("#i-next","next");bind("#i-nextw","nextWhat");bind("#i-paid","paid",t=>t.value===""?"":Math.max(0,+t.value||0));bind("#i-price","price");bind("#i-note","note");
  $("#i-sent").addEventListener("change",()=>{if(c.sentDate){c.sent=true;save()}});
  bind("#i-replied","replied",t=>t.checked);
  $("#del").onclick=()=>{if(confirm(`למחוק את ${c.name}? אי אפשר לבטל.`)){S.deleted[c.id]=Date.now();S.clients=S.clients.filter(x=>x.id!==c.id);save();go({page:"home",editInfo:false});toast("נמחק")}};
