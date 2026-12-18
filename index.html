@@ -748,6 +748,7 @@ function renderHome(){
    <p class="muted small" style="margin:8px 0">Claude שולח קוד בסוף כל שלב. מדביקים כאן, וכל לקוח מתעדכן לפי שם המשתמש או השם. מה שסימנת בצ'קליסטים נשמר.</p>
    <div class="field" style="margin:0 0 10px"><label for="updTxt">הקוד מ-Claude</label><textarea id="updTxt" rows="4" dir="ltr"></textarea></div>
    <button class="btn primary" id="updGo" style="width:100%;min-height:48px">עדכן</button>
+   <button class="btn ghost" id="updFile" style="width:100%;margin-top:8px">או: בחר קובץ עדכון (.json)</button><input type="file" id="updFileIn" accept=".json,application/json,text/plain" class="hide">
   </details>
   <div class="sec-h"><h2>גיבוי</h2></div>
   <p class="muted small" style="margin:0 0 8px">הנתונים נשמרים רק בטלפון הזה. גיבוי פעם בשבוע שומר עליהם אם הדפדפן מתנקה.</p>
@@ -763,6 +764,8 @@ function renderHome(){
  const sg=$("#syncGo");if(sg)sg.onclick=()=>{const t=$("#tok").value.trim();if(!/^(ghp_|github_pat_)/.test(t)){toast("הקוד מתחיל ב-ghp_");return}connect(t)};
  const sn=$("#syncNow");if(sn)sn.onclick=()=>sync();
  const so=$("#syncOff");if(so)so.onclick=()=>{if(confirm("לנתק את המכשיר הזה? הנתונים נשארים כאן וב-GitHub, רק הסנכרון נעצר.")){SY={token:"",gist:"",last:0,first:true,err:""};saveSY();render()}};
+ $("#updFile").onclick=()=>$("#updFileIn").click();
+ $("#updFileIn").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$("#updTxt").value=String(r.result||"");$("#updGo").click()};r.readAsText(f)};
  $("#updGo").onclick=()=>{let d;try{d=JSON.parse($("#updTxt").value.trim())}catch(e){toast("הקוד לא תקין. להעתיק שוב מהשיחה");return}if(!d||!Array.isArray(d.clients)){toast("אין לקוחות בקוד");return}const r=applyUpdate(d);alert(`עודכנו ${r.up} לקוחות, נוספו ${r.add}.`+(r.rest.length?`\n\nלא היו בעדכון, ולא נגעתי בהם: ${r.rest.join(", ")}`:"")+(r.us?`\n\nמוכן ולא נשלח: ${r.us} עודכנו.`:""));render()};
  $("#exp").onclick=()=>{const b=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const u=URL.createObjectURL(b);const l=document.createElement("a");l.href=u;l.download=`nextpoint-backup-${TODAY()}.json`;document.body.append(l);l.click();l.remove();URL.revokeObjectURL(u);toast("הגיבוי נשמר בהורדות")};
  $("#imp").onclick=()=>$("#impFile").click();
